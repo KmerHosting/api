@@ -89,7 +89,7 @@ test("serves the interactive API documentation and OpenAPI contract", async () =
   const document = await schema.json() as { openapi?: string; info?: { title?: string }; paths?: Record<string, any> };
   expect(document.openapi).toBe("3.1.0");
   expect(document.info?.title).toBe("KmerHosting API");
-  expect(document.paths?.["/api/domain-search"]?.get?.servers?.[0]?.url).toBe("https://domain.kmerhosting.com");
+  expect(document.paths?.["/api/domain-search"]?.get?.servers?.[0]?.url).toBe("https://api.kmerhosting.com");
   expect(document.paths?.["/api/domain-search"]?.get?.security).toEqual([]);
   expect(document.paths?.["/api/domain-search"]?.post?.requestBody?.content?.["application/json"]).toBeDefined();
   expect(document.paths?.["/api/domain/domain-search-fast"]?.get).toBeDefined();

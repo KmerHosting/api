@@ -8,7 +8,7 @@ const mutation = (summary: string, scope: string, body: Record<string, unknown>,
   responses: { "200": response(description), "201": response(description), "202": response(description), "400": { $ref: "#/components/responses/Error" }, "401": { $ref: "#/components/responses/Error" }, "403": { $ref: "#/components/responses/Error" }, "409": { $ref: "#/components/responses/Error" }, ...extraResponses },
 });
 
-const publicDomainSearchServers = [{ url: "https://domain.kmerhosting.com", description: "Public domain search service" }];
+const publicDomainSearchServers = [{ url: "https://api.kmerhosting.com", description: "Public domain search service" }];
 const publicDomainSearchParameters = [
   { in: "query", name: "domain", description: "A domain to check. Repeat this parameter for a bulk search.", schema: { type: "string", minLength: 3, maxLength: 253, examples: ["example.com"] } },
   { in: "query", name: "domains", description: "Comma-, whitespace- or newline-separated domains. Repeat this parameter when useful.", schema: { type: "string", minLength: 3, maxLength: 5099, examples: ["example.com,example.org,example.cm"] } },
@@ -33,7 +33,7 @@ const publicDomainSearchGet = {
   security: [],
   tags: ["Domain Search"],
   summary: "Check public domain availability",
-  description: "Unauthenticated public search served from domain.kmerhosting.com. Send one domain with `domain` or `q`, or up to 20 domains with repeated `domain`/`domains` parameters or a comma-separated `domains` value. The allowance is 20 requests per client IP in a rolling 60-second window; one bulk request counts as one request. The legacy Domain web portal UI may redirect users to the Dashboard, but this API endpoint remains stable.",
+  description: "Unauthenticated public search served from api.kmerhosting.com. Send one domain with `domain` or `q`, or up to 20 domains with repeated `domain`/`domains` parameters or a comma-separated `domains` value. The allowance is 20 requests per client IP in a rolling 60-second window; one bulk request counts as one request. The legacy Domain web portal UI may redirect users to the Dashboard, but this API endpoint remains stable.",
   parameters: publicDomainSearchParameters,
   responses: publicDomainSearchResponses,
 };
@@ -42,7 +42,7 @@ const publicDomainSearchPost = {
   security: [],
   tags: ["Domain Search"],
   summary: "Check public domain availability in bulk",
-  description: "Unauthenticated public search served from domain.kmerhosting.com. Send an array of up to 20 domains, or one scalar `domain`, `domainName` or `q` value. One bulk request counts as one request against the client IP allowance. The legacy Domain web portal UI may redirect users to the Dashboard, but this API endpoint remains stable.",
+  description: "Unauthenticated public search served from api.kmerhosting.com. Send an array of up to 20 domains, or one scalar `domain`, `domainName` or `q` value. One bulk request counts as one request against the client IP allowance. The legacy Domain web portal UI may redirect users to the Dashboard, but this API endpoint remains stable.",
   requestBody: publicDomainSearchRequestBody,
   responses: publicDomainSearchResponses,
 };
@@ -52,11 +52,11 @@ export const openapi = {
   info: {
     title: "KmerHosting API",
     version: "v1",
-    description: "KmerHosting API contract. Authenticated account and service operations use api.kmerhosting.com. Public domain availability search remains unauthenticated on domain.kmerhosting.com and is documented here with operation-level servers. Customer ordering and management for Domains, Email Hosting and Shared Hosting are centralized in the KmerHosting Dashboard at dash.kmerhosting.com.",
+    description: "KmerHosting API contract. Authenticated account and service operations use api.kmerhosting.com. Public domain availability search remains unauthenticated on api.kmerhosting.com and is documented here with operation-level servers. Customer ordering and management for Domains, Email Hosting and Shared Hosting are centralized in the KmerHosting Dashboard at dash.kmerhosting.com.",
   },
   servers: [{ url: "https://api.kmerhosting.com", description: "Production" }],
   security: [{ bearerAuth: [] }],
-  tags: [{ name: "Account" }, { name: "Services" }, { name: "Domains" }, { name: "Domain Search", description: "Public, read-only availability and pricing search served from domain.kmerhosting.com. No account or API key is required." }, { name: "Email Hosting" }, { name: "Shared Hosting" }, { name: "LXC" }, { name: "KVM" }],
+  tags: [{ name: "Account" }, { name: "Services" }, { name: "Domains" }, { name: "Domain Search", description: "Public, read-only availability and pricing search served from api.kmerhosting.com. No account or API key is required." }, { name: "Email Hosting" }, { name: "Shared Hosting" }, { name: "LXC" }, { name: "KVM" }],
   paths: {
     "/health": { get: { security: [], summary: "API health", responses: { "200": { description: "Healthy" } } } },
     "/api/domain-search": { get: { ...publicDomainSearchGet }, post: { ...publicDomainSearchPost } },
