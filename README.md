@@ -65,8 +65,8 @@ Proprietary. KmerHosting API access is subject to KmerHosting terms.
 
 Domain availability search is intentionally public and separate from authenticated account operations:
 
-- `GET https://domain.kmerhosting.com/api/domain-search?domain=example.com`
-- `GET https://domain.kmerhosting.com/api/domain-search?domains=example.com,example.org`
-- `POST https://domain.kmerhosting.com/api/domain-search` with up to 20 domains
+- `GET https://api.kmerhosting.com/api/domain-search?domain=example.com`
+- `GET https://api.kmerhosting.com/api/domain-search?domains=example.com,example.org`
+- `POST https://api.kmerhosting.com/api/domain-search` with up to 20 domains
 
-No API key is required. The operation is included in the OpenAPI document with an operation-level server pointing to `domain.kmerhosting.com`. The Domain customer UI is centralized in `https://dash.kmerhosting.com/domains/`; moving the legacy portal UI does not move or remove the public search API.
+No API key is required. The operation is included in the OpenAPI document with an operation-level server pointing to `api.kmerhosting.com`. Domains, Email Hosting and Shared Hosting are managed in the dashboard (`https://dash.kmerhosting.com`); the old domain., email. and shared.kmerhosting.com portals redirect there. The previous search address `https://domain.kmerhosting.com/api/domain-search` still answers for older clients.
