@@ -11,6 +11,8 @@ export type Config = {
   lxcApiUrl: string;
   kvmApiUrl: string;
   corsOrigins: Set<string>;
+  /** Where customers approve charge requests. */
+  dashboardUrl: string;
 };
 
 const required = (name: string, value: string | undefined): string => {
@@ -29,7 +31,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     throw new Error("CORS_ORIGINS may contain only explicit HTTPS origins in production.");
   }
 
+  const dashboardUrl = (env.DASHBOARD_URL ?? "https://dash.kmerhosting.com").replace(/\/$/, "");
+  if (production && !dashboardUrl.startsWith("https://")) throw new Error("DASHBOARD_URL must be an https:// address in production.");
+
   return {
+    dashboardUrl,
     host: env.HOST ?? "127.0.0.1",
     port: Number(env.PORT ?? 8787),
     production,

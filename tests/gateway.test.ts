@@ -16,6 +16,7 @@ const config: Config = {
   lxcApiUrl: "https://lxc.example.test",
   kvmApiUrl: "https://lxc.example.test",
   corsOrigins: new Set(),
+  dashboardUrl: "https://dash.example.test",
 };
 
 test("signs product requests with the gateway contract and never sends a user API key", async () => {

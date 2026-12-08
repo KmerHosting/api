@@ -35,6 +35,10 @@ Keep API keys on your server. Never use them in browser code, mobile apps, repos
 
 Supported actions are limited to resources owned by the authenticated account.
 
+## Charge requests (merchant applications)
+
+`POST /v1/charge-requests` asks a customer to pay from their KmerHosting account credit and returns an `approval_url` on the dashboard; `GET /v1/charge-requests/{id}` reports `pending`, `paid`, `cancelled`, `expired` or `failed`. Only the customer can approve, once. Both need a merchant key: the `charges:write` scope is granted by KmerHosting, cannot be chosen when creating a key, and works only from registered IPv4 addresses. See the OpenAPI contract for the fields.
+
 ## Safe requests
 
 Every write request requires an idempotency key:
@@ -45,7 +49,7 @@ curl -X POST https://api.kmerhosting.com/v1/example \
   -H "Idempotency-Key: a-unique-request-id"
 ```
 
-API activity is available with the `account:usage:read` scope at `GET /v1/account/api-usage`; it includes every route, operation ID, statuses and source IPv4 values. Dangerous infrastructure operations require their dedicated scope and an API key restricted to trusted IPv4 addresses. Root-password values and temporary access secrets are accepted or returned only by their specific short-lived operation and are never stored in activity logs. The API does not expose provider credentials, purchases, transfers, ownership changes, raw provider proxies, or internal administration tools.
+API activity is available with the `account:usage:read` scope at `GET /v1/account/api-usage`; it includes every route, operation ID, statuses and source IPv4 values. Dangerous infrastructure operations require their dedicated scope and an API key restricted to trusted IPv4 addresses. Root-password values and temporary access secrets are accepted or returned only by their specific short-lived operation and are never stored in activity logs. The API does not expose provider credentials, direct purchases, transfers, ownership changes, raw provider proxies, or internal administration tools.
 
 The full contract is available in [Swagger UI](https://api.kmerhosting.com/docs) and [OpenAPI](https://api.kmerhosting.com/openapi.json).
 

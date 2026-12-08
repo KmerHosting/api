@@ -19,6 +19,7 @@ const config: Config = {
   lxcApiUrl: "https://lxc.example.test",
   kvmApiUrl: "https://lxc.example.test",
   corsOrigins: new Set(),
+  dashboardUrl: "https://dash.example.test",
 };
 
 function storeFor(options: { scopes?: string[]; owner?: string; oauth?: boolean; rateLimitAllowed?: boolean; idempotencyState?: "created" | "replay" | "pending" | "conflict" } = {}): ApiStore {

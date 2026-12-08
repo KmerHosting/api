@@ -1,3 +1,4 @@
+import { CHARGE_SCOPE, createChargeRequest, readChargeRequest } from "./charges";
 import { loadConfig, type Config } from "./config";
 import { callProduct, productError, type Product } from "./gateway";
 import { openapi } from "./openapi";
@@ -209,6 +210,25 @@ async function writeRoute(request: Request, config: Config, db: ApiStore, id: st
   return responseJson(request, config, response.body, response.status, id);
 }
 
+// Merchant routes take an API key only: an OAuth token acts for a customer, never for a merchant.
+// Creation does not use the generic idempotency store: the database keys it per merchant, so a retry
+// still works after a key rotation, and a failed attempt is not replayed.
+async function merchantRoute(request: Request, config: Config, db: ApiStore, id: string, operation: string, kind: "read" | "mutation", work: (apiKeyId: string) => Promise<MutationOutcome>): Promise<Response> {
+  const principal = await authenticate(request, db);
+  try {
+    if (principal.kind !== "api_key") throw new ApiError(403, "api_key_required", "This operation requires a merchant API key.");
+    requireScope(principal.key.scopes, CHARGE_SCOPE);
+    requireAllowedIpv4(principal.key, CHARGE_SCOPE, trustedClientIpv4(request));
+    const outcome = await work(principal.key.id);
+    const status = outcome.status ?? 200;
+    await recordUsage(db, principal, id, operation, "succeeded", request, kind, status).catch(() => undefined);
+    return responseJson(request, config, { data: outcome.data, request_id: id }, status, id);
+  } catch (error) {
+    await recordUsage(db, principal, id, operation, "rejected", request, kind, error instanceof ApiError ? error.status : 500).catch(() => undefined);
+    throw error;
+  }
+}
+
 async function forward(config: Config, db: ApiStore, principal: Principal, product: Product, method: string, path: string, body?: unknown): Promise<unknown> {
   const response = await callProduct(config, { product, productUserId: await productUserId(db, principal, product), method, path, body });
   if (response.status >= 400) productError(response);
@@ -254,6 +274,13 @@ export async function handle(request: Request, config: Config = loadConfig(), st
         },
       };
     });
+    if (path === "/v1/charge-requests" && request.method === "POST") return await merchantRoute(request, config, db, id, "charge_requests.create", "mutation", async (apiKeyId) => {
+      const key = idempotencyKey(request);
+      const { body } = await jsonBody(request);
+      return createChargeRequest(db, config.dashboardUrl, apiKeyId, key, body);
+    });
+    const charge = path.match(/^\/v1\/charge-requests\/([0-9a-f-]{36})$/i);
+    if (charge && request.method === "GET") return await merchantRoute(request, config, db, id, "charge_requests.read", "read", async (apiKeyId) => ({ data: await readChargeRequest(db, config.dashboardUrl, apiKeyId, charge[1]) }));
     if (path === "/v1/services" && request.method === "GET") return await readRoute(request, config, db, id, "services:read", "services.list", (principal) => db.rest(`dashboard_services?select=id,service_type,source_system,source_record_id,display_name,status,management_mode,plan_name,renewal_price,renewal_currency,billing_months,activated_at,renews_at,auto_renew,grace_ends_at,cancellation_requested_at,cancel_at,created_at,updated_at&user_id=eq.${principal.userId}&order=created_at.desc`));
     const service = path.match(/^\/v1\/services\/([0-9a-f-]{36})$/i);
     if (service && request.method === "GET") return await readRoute(request, config, db, id, "services:read", "services.read", async (principal) => {
