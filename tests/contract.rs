@@ -102,9 +102,9 @@ async fn serves_the_interactive_api_documentation_and_openapi_contract() {
     assert_eq!(docs.status, 200);
     assert!(docs.header("content-type").unwrap().contains("text/html"));
     assert!(docs.text.contains("KmerHosting API"));
-    assert!(docs.text.contains("/docs/swagger-ui.css"));
-    assert!(docs.text.contains("/docs/swagger-ui-bundle.js"));
-    assert!(docs.text.contains("url:'/openapi.json'"));
+    assert!(docs.text.contains("/docs/rapidoc-min.js"));
+    assert!(docs.text.contains(r#"<rapi-doc spec-url="/openapi.json""#));
+    assert!(!docs.text.to_lowercase().contains("swagger"));
 
     let schema = send(&app, "GET", "/openapi.json", &[], None).await;
     assert_eq!(schema.status, 200);
@@ -145,16 +145,16 @@ async fn serves_the_openapi_document_byte_for_byte_as_the_typescript_service() {
 }
 
 #[tokio::test]
-async fn serves_the_swagger_ui_assets() {
+async fn serves_the_rapidoc_asset_and_no_swagger_ui() {
     let app = state(config("https://products.example.test", false), store_for(Options::default()));
-    let css = send(&app, "GET", "/docs/swagger-ui.css", &[], None).await;
-    assert_eq!((css.status, css.header("cache-control")), (200, Some("public, max-age=86400")));
-    assert!(css.header("content-type").unwrap().starts_with("text/css"));
-    let js = send(&app, "GET", "/docs/swagger-ui-bundle.js/", &[], None).await;
-    assert_eq!(js.status, 200);
-    assert!(js.text.contains("SwaggerUIBundle"));
-    let map = send(&app, "GET", "/docs/swagger-ui-bundle.js.map", &[], None).await;
-    assert_eq!((map.status, map.code()), (404, "not_found"));
+    let js = send(&app, "GET", "/docs/rapidoc-min.js/", &[], None).await;
+    assert_eq!((js.status, js.header("cache-control")), (200, Some("public, max-age=86400")));
+    assert!(js.header("content-type").unwrap().starts_with("text/javascript"));
+    assert!(js.text.contains("rapi-doc"));
+    for gone in ["/docs/swagger-ui.css", "/docs/swagger-ui-bundle.js", "/docs/rapidoc-min.js.map"] {
+        let response = send(&app, "GET", gone, &[], None).await;
+        assert_eq!((response.status, response.code()), (404, "not_found"), "{gone}");
+    }
 }
 
 #[tokio::test]

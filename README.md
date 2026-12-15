@@ -5,11 +5,11 @@ A simple server-side API for managing your KmerHosting services, written in Rust
 This repository is the Rust port of [KmerHosting/api](https://github.com/KmerHosting/api). It serves the same contract, byte for byte: same paths, methods, JSON fields, status codes, error bodies, headers and OpenAPI document. Supabase stays the backend. **The Supabase schema (migrations) and Edge Functions remain in KmerHosting/api** and in the Supabase project; this repository only talks to them.
 
 [![API](https://img.shields.io/badge/API-v1-161616)](https://api.kmerhosting.com/docs)
-[![OpenAPI](https://img.shields.io/badge/OpenAPI-Swagger-85ea2d)](https://api.kmerhosting.com/openapi.json)
+[![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1-85ea2d)](https://api.kmerhosting.com/openapi.json)
 
 ## Get started
 
-Explore the API with Swagger:
+Explore the API in the interactive documentation:
 
 [api.kmerhosting.com/docs](https://api.kmerhosting.com/docs)
 
@@ -53,7 +53,7 @@ curl -X POST https://api.kmerhosting.com/v1/example \
 
 API activity is available with the `account:usage:read` scope at `GET /v1/account/api-usage`; it includes every route, operation ID, statuses and source IPv4 values. Dangerous infrastructure operations require their dedicated scope and an API key restricted to trusted IPv4 addresses. Root-password values and temporary access secrets are accepted or returned only by their specific short-lived operation and are never stored in activity logs. The API does not expose provider credentials, direct purchases, transfers, ownership changes, raw provider proxies, or internal administration tools.
 
-The full contract is available in [Swagger UI](https://api.kmerhosting.com/docs) and [OpenAPI](https://api.kmerhosting.com/openapi.json).
+The full contract is available in the [interactive documentation](https://api.kmerhosting.com/docs) and [OpenAPI](https://api.kmerhosting.com/openapi.json).
 
 ## Run it
 
@@ -74,7 +74,7 @@ cargo fmt --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test
 cargo build --release
-scripts/check-swagger-ui.sh   # the vendored Swagger UI is swagger-ui-dist 5.17.14
+scripts/check-rapidoc.sh      # the vendored RapiDoc is rapidoc 9.3.8
 ```
 
 With Docker:
@@ -96,7 +96,7 @@ docker run --env-file .env -e HOST=0.0.0.0 -p 8787:8787 kmerhosting-api
 | `src/openapi.rs`, `src/openapi.json` | The OpenAPI 3.1 document (`src/openapi.ts`) |
 | `src/config.rs` | Settings from the environment (`src/config.ts`) |
 | `src/js.rs` | `JSON.stringify` / `String()` semantics, so the JSON on the wire is unchanged |
-| `assets/swagger-ui/` | Swagger UI assets served at `/docs` (swagger-ui-dist 5.17.14, Apache-2.0) |
+| `assets/rapidoc/` | RapiDoc served at `/docs` (rapidoc 9.3.8, MIT, no React) |
 | `tests/` | Contract, charge and gateway tests (ports of the Bun tests) |
 | `deploy/` | systemd units, auto-deploy timer and script, nginx site |
 
@@ -108,14 +108,14 @@ The `deploy/` files keep the TypeScript service's layout: `/opt/api.kmerhosting.
 
 ## Documentation
 
-- [Swagger UI](https://api.kmerhosting.com/docs)
+- [Interactive documentation](https://api.kmerhosting.com/docs)
 - [OpenAPI specification](https://api.kmerhosting.com/openapi.json)
 - [SDKs](https://github.com/KmerHosting/sdk)
 - [Issues](https://github.com/KmerHosting/api/issues)
 
 ## License
 
-Proprietary. KmerHosting API access is subject to KmerHosting terms. The vendored Swagger UI files keep their Apache-2.0 license (`assets/swagger-ui/LICENSE`).
+Proprietary. KmerHosting API access is subject to KmerHosting terms. The vendored RapiDoc files keep their MIT license (`assets/rapidoc/LICENSE.txt`).
 
 ## Public domain availability search
 

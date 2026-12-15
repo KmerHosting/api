@@ -32,10 +32,10 @@ use crate::store::{Store, SupabaseRest};
 /// Largest request body read. nginx already refuses more than 64 KiB in production.
 pub const MAX_BODY_BYTES: usize = 1024 * 1024;
 
-const SWAGGER_CSS: &[u8] = include_bytes!("../assets/swagger-ui/swagger-ui.css");
-const SWAGGER_BUNDLE: &[u8] = include_bytes!("../assets/swagger-ui/swagger-ui-bundle.js");
+/// RapiDoc 9.3.8 (MIT, Lit web components): the interactive documentation at /docs.
+const RAPIDOC_JS: &[u8] = include_bytes!("../assets/rapidoc/rapidoc-min.js");
 
-const DOCS_HTML: &str = r#"<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KmerHosting API</title><link rel="stylesheet" href="/docs/swagger-ui.css"></head><body><div id="swagger-ui"></div><script src="/docs/swagger-ui-bundle.js"></script><script>SwaggerUIBundle({url:'/openapi.json',dom_id:'#swagger-ui',persistAuthorization:true})</script></body></html>"#;
+const DOCS_HTML: &str = r#"<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KmerHosting API</title><script type="module" src="/docs/rapidoc-min.js"></script><style>html,body{margin:0;height:100%}</style></head><body><rapi-doc spec-url="/openapi.json" theme="light" render-style="read" show-header="false" allow-try="true" allow-authentication="true" persist-auth="true" schema-style="table" heading-text="KmerHosting API"></rapi-doc></body></html>"#;
 
 const SERVICE_COLUMNS: &str = "id,service_type,source_system,source_record_id,display_name,status,management_mode,plan_name,renewal_price,renewal_currency,billing_months,activated_at,renews_at,auto_renew,grace_ends_at,cancellation_requested_at,cancel_at,created_at,updated_at";
 
@@ -946,11 +946,8 @@ async fn route(state: &AppState, request: &ApiRequest, id: &str) -> Result<Respo
         set(response.headers_mut(), "Cache-Control", "no-store");
         return Ok(response);
     }
-    if path == "/docs/swagger-ui.css" && get {
-        return Ok(asset(SWAGGER_CSS, "text/css;charset=utf-8"));
-    }
-    if path == "/docs/swagger-ui-bundle.js" && get {
-        return Ok(asset(SWAGGER_BUNDLE, "text/javascript;charset=utf-8"));
+    if path == "/docs/rapidoc-min.js" && get {
+        return Ok(asset(RAPIDOC_JS, "text/javascript;charset=utf-8"));
     }
     if path == "/v1/account" && get {
         return read_route(state, request, id, "account:read", "account.read", Read::Account).await;

@@ -2,9 +2,8 @@
 GET http://127.0.0.1:8787/health 200 "status":"ok"
 GET http://127.0.0.1:8787/health/ 200 "version":"v1"
 GET http://127.0.0.1:8787/openapi.json 200 "openapi":"3.1.0"
-GET http://127.0.0.1:8787/docs 200 url:'/openapi.json'
-GET http://127.0.0.1:8787/docs/swagger-ui.css 200 .swagger-ui
-GET http://127.0.0.1:8787/docs/swagger-ui-bundle.js 200 SwaggerUIBundle
+GET http://127.0.0.1:8787/docs 200 spec-url="/openapi.json"
+GET http://127.0.0.1:8787/docs/rapidoc-min.js 200 rapi-doc
 # Account routes refuse anonymous calls before touching the database
 GET http://127.0.0.1:8787/v1/account 401 "invalid_token"
 GET http://127.0.0.1:8787/v1/services 401 "invalid_token"

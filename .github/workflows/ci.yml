@@ -2,7 +2,7 @@ name: CI
 # Every push to main and every pull request, on ubuntu-24.04 only:
 #   rust     rustfmt, clippy (warnings are errors), unit + contract tests, release build
 #   smoke    the release binary starts and answers the public contract locally (.github/local-checks.txt)
-#   assets   the vendored Swagger UI is byte-identical to swagger-ui-dist 5.17.14 from npm
+#   assets   the vendored RapiDoc is byte-identical to rapidoc 9.3.8 from npm
 #   audit    RustSec advisories for Cargo.lock (cargo audit)
 #   shell    bash -n and ShellCheck on the deploy and CI scripts
 #   docker   the production image builds
@@ -61,12 +61,12 @@ jobs:
           grep -F "Missing required environment variable: SUPABASE_URL" <<<"$output"
 
   assets:
-    name: Vendored Swagger UI
+    name: Vendored RapiDoc
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: scripts/check-swagger-ui.sh
+      - run: scripts/check-rapidoc.sh
 
   audit:
     name: Dependency advisories (cargo audit)

@@ -9,7 +9,7 @@ The goal is a drop-in replacement: same HTTP contract, same Supabase calls, same
 - **Hand-written dispatch.** `src/routes.rs::route` checks the routes in the same order, with the same regular expressions (case-insensitive ids, the KVM snapshot-id pattern), as the TypeScript `handle`. axum is only the HTTP server (one fallback handler), so a wrong method falls through to the same `404 not_found` body instead of axum's `405`, and one trailing slash is ignored as before.
 - **JavaScript JSON semantics** (`src/js.rs`). Bun parsed every document into JavaScript values and printed them with `JSON.stringify`. The port prints every outgoing JSON (responses, PostgREST bodies, product bodies) with `js::stringify`: numbers as JavaScript prints them (`3.0` becomes `3`, `1e21` becomes `1e+21`), keys in insertion order (`serde_json` with `preserve_order`) except array-index keys first, `undefined` members left out. This also keeps the product body hash and HMAC signature identical.
 - **OpenAPI.** `src/openapi.json` is the document as `src/openapi.ts` built it before its post-processing loop; `openapi::document` runs the same loop (a `429` response on every authenticated operation, an `operationId` on every operation). `tests/fixtures/openapi.ts.json` is `JSON.stringify(openapi)` produced by running the TypeScript module with Bun; the test `serves_the_openapi_document_byte_for_byte_as_the_typescript_service` compares the served bytes with it.
-- **Swagger UI.** The TypeScript service served `node_modules/swagger-ui-dist` 5.17.14. Those two files are vendored in `assets/swagger-ui/` and compiled into the binary; `scripts/check-swagger-ui.sh` (run in CI) downloads the npm tarball, checks it against the integrity hash of the TypeScript `bun.lock`, and checks the files are byte-identical.
+- **Documentation page.** The TypeScript service served Swagger UI (swagger-ui-dist 5.17.14), which is built with React. On the owner's request (no React anywhere), `/docs` now uses RapiDoc 9.3.8 (Lit web components, MIT), vendored in `assets/rapidoc/` and compiled into the binary; `scripts/check-rapidoc.sh` (run in CI) downloads the npm tarball, checks its integrity hash, and checks the files are byte-identical. `/docs` reads the same `/openapi.json`; the page looks different from Swagger UI, and `/docs/swagger-ui.css` and `/docs/swagger-ui-bundle.js` are gone (404).
 
 ## Parity table
 
@@ -18,7 +18,7 @@ The goal is a drop-in replacement: same HTTP contract, same Supabase calls, same
 | `OPTIONS *` (204, CORS headers) | `routes.rs` `route` | ported |
 | `GET /health` | `route` | ported |
 | `GET /openapi.json` | `route`, `openapi.rs` | ported, byte-identical (tested) |
-| `GET /docs`, `/docs/swagger-ui.css`, `/docs/swagger-ui-bundle.js` | `route`, `assets/swagger-ui/` | ported (assets embedded instead of read from `node_modules`) |
+| `GET /docs`, `/docs/swagger-ui.css`, `/docs/swagger-ui-bundle.js` | `route`, `assets/rapidoc/` (`/docs/rapidoc-min.js`) | changed: RapiDoc instead of Swagger UI, on the owner's request |
 | `GET /v1/account` | `Read::Account` | ported |
 | `GET /v1/account/api-usage` (entries + summary) | `Read::ApiUsage` | ported |
 | `POST /v1/charge-requests` | `merchant_route`, `charges.rs` | ported |
@@ -59,7 +59,7 @@ The goal is a drop-in replacement: same HTTP contract, same Supabase calls, same
 | `deploy/api.kmerhosting.com.service` | same file | ported: runs `bin/kmerhosting-api` |
 | `deploy/api.kmerhosting.com-deploy` | same file | ported: `cargo test`, `cargo build --release`, atomic binary swap, restart, health check |
 | `deploy/*-auto-deploy.{service,timer}`, `deploy/nginx/api.kmerhosting.com.conf` | same files | copied unchanged (same paths, port 8790, domain) |
-| `.github/workflows/ci.yml` (typecheck, bun test) | `.github/workflows/ci.yml` | ported and extended (fmt, clippy, tests, release build, local smoke of the binary, Swagger asset check, cargo audit, ShellCheck, Docker build) |
+| `.github/workflows/ci.yml` (typecheck, bun test) | `.github/workflows/ci.yml` | ported and extended (fmt, clippy, tests, release build, local smoke of the binary, RapiDoc asset check, cargo audit, ShellCheck, Docker build) |
 | `.github/workflows/smoke.yml` + `smoke.sh` + `smoke-checks.txt` | same files | ported; on demand only until this service is deployed (see the workflow header). The same script also runs in CI against the local binary with `.github/local-checks.txt` |
 | `supabase/migrations/*` | none | stays in KmerHosting/api by design |
 
