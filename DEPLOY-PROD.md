@@ -29,29 +29,58 @@ it). Check:
 grep -c '^KH_API_READ_ONLY' /etc/api.kmerhosting.com.env    # 0
 ```
 
-## 1. Stop the old auto-deploy and build
+## 1. Stop the old auto-deploy and get the binary
+
+Production has no Rust toolchain and needs none: the binary comes from a GitHub release, or from the
+build host (host77). The Rust service reuses the account of the running service.
 
 ```sh
 systemctl disable --now api.kmerhosting.com-auto-deploy.timer
-runuser -u kmerapi -- git clone https://github.com/KmerHosting/api-rust /opt/api.kmerhosting.com-rust
-cd /opt/api.kmerhosting.com-rust
-runuser -u kmerapi -- cargo test --locked --quiet
-runuser -u kmerapi -- cargo build --release --locked --quiet
-runuser -u kmerapi -- install -D -m 0755 target/release/kmerhosting-api bin/kmerhosting-api
+svc_user=$(systemctl show -p User --value api.kmerhosting.com.service); echo "${svc_user:?the old unit has no User=}"
+install -d -o "$svc_user" -g "$svc_user" /opt/api.kmerhosting.com-rust /opt/api.kmerhosting.com-rust/bin
 ```
 
-`kmerapi` needs a Rust toolchain (1.85+): rustup as that user, or `cargo` in `/usr/local/bin`.
+**From a GitHub release** (each release carries a static x86_64 Linux build and its SHA-256):
+
+```sh
+cd "$(mktemp -d)"
+base=https://github.com/KmerHosting/api-rust/releases/latest/download   # or .../releases/download/<tag>
+curl -fsSLO "$base/kmerhosting-api-x86_64-linux.tar.gz" && curl -fsSLO "$base/kmerhosting-api-x86_64-linux.tar.gz.sha256"
+sha256sum -c kmerhosting-api-x86_64-linux.tar.gz.sha256
+tar -xzf kmerhosting-api-x86_64-linux.tar.gz -C /opt/api.kmerhosting.com-rust    # bin/, deploy/, VERSION
+```
+
+**Or from the build host**, if no release is published yet:
+
+```sh
+# On host77:
+git clone https://github.com/KmerHosting/api-rust && cd api-rust
+cargo test --locked --quiet && cargo build --release --locked
+scp target/release/kmerhosting-api root@PRODUCTION:/opt/api.kmerhosting.com-rust/bin/
+scp -r deploy root@PRODUCTION:/opt/api.kmerhosting.com-rust/
+```
+
+A glibc build from host77 runs on production when host77's Ubuntu is not newer
+(`ldd --version | head -n1` on both). The release build is static and runs on any x86_64 Linux.
+
+```sh
+chown -R "$svc_user:$svc_user" /opt/api.kmerhosting.com-rust && chmod 0755 /opt/api.kmerhosting.com-rust/bin/kmerhosting-api
+```
 
 ## 2. Start it on port 28790
 
-`env` sets the port last, so it wins over `PORT` in the settings file.
+The unit is made from the running one, so it keeps its account, settings file and limits. `env`
+sets the port last, so it wins over the settings file.
 
 ```sh
-sed -e 's#WorkingDirectory=/opt/api.kmerhosting.com#WorkingDirectory=/opt/api.kmerhosting.com-rust#' \
-    -e 's#ReadWritePaths=/opt/api.kmerhosting.com#ReadWritePaths=/opt/api.kmerhosting.com-rust#' \
+old=$(systemctl show -p FragmentPath --value api.kmerhosting.com.service); echo "$old"
+sed -e 's#^WorkingDirectory=.*#WorkingDirectory=/opt/api.kmerhosting.com-rust#' \
+    -e 's#^ReadWritePaths=/opt/api.kmerhosting.com$#ReadWritePaths=/opt/api.kmerhosting.com-rust#' \
     -e 's#^ExecStart=.*#ExecStart=/usr/bin/env HOST=127.0.0.1 PORT=28790 /opt/api.kmerhosting.com-rust/bin/kmerhosting-api#' \
+    -e '/^ExecStartPre=/d' \
     -e 's#^Description=.*#Description=api.kmerhosting.com public API (Rust, cutover)#' \
-    deploy/api.kmerhosting.com.service > /etc/systemd/system/api.kmerhosting.com-rust.service
+    "$old" > /etc/systemd/system/api.kmerhosting.com-rust.service
+diff "$old" /etc/systemd/system/api.kmerhosting.com-rust.service   # only these lines differ; fix any other path by hand
 systemctl daemon-reload && systemctl enable --now api.kmerhosting.com-rust
 ```
 
@@ -70,7 +99,8 @@ journalctl -u api.kmerhosting.com-rust -n 50 --no-pager                       # 
 ## 4. Switch nginx
 
 ```sh
-site=$(readlink -f "$(grep -rl 'server_name api.kmerhosting.com' /etc/nginx/sites-enabled/ | head -n1)"); echo "$site"
+site=$(readlink -f "$(grep -Rl 'server_name api.kmerhosting.com' /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ | head -n1)"); echo "$site"
+grep -n proxy_pass "$site"   # the old port must be there
 cp -a "$site" /root/api.nginx.before-rust
 sed -i 's#proxy_pass http://127.0.0.1:8790#proxy_pass http://127.0.0.1:28790#g' "$site"
 nginx -t && systemctl reload nginx
