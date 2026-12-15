@@ -1,0 +1,111 @@
+name: CI
+# Every push to main and every pull request, on ubuntu-24.04 only:
+#   rust     rustfmt, clippy (warnings are errors), unit + contract tests, release build
+#   smoke    the release binary starts and answers the public contract locally (.github/local-checks.txt)
+#   assets   the vendored Swagger UI is byte-identical to swagger-ui-dist 5.17.14 from npm
+#   audit    RustSec advisories for Cargo.lock (cargo audit)
+#   shell    bash -n and ShellCheck on the deploy and CI scripts
+#   docker   the production image builds
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-rust-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, tests, release build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Formatting (cargo fmt)
+        run: cargo fmt --check
+      - name: Lints (cargo clippy)
+        run: cargo clippy --all-targets --all-features --locked -- -D warnings
+      - name: Unit and contract tests (cargo test)
+        run: cargo test --locked
+      - name: Release build
+        run: cargo build --release --locked
+      - name: The release binary serves the public contract
+        run: |
+          set -euo pipefail
+          NODE_ENV=production SUPABASE_URL=https://placeholder.supabase.co SUPABASE_SERVICE_ROLE_KEY=placeholder \
+            KMERHOSTING_GATEWAY_SECRET=placeholder HOST=127.0.0.1 PORT=8787 target/release/kmerhosting-api > "$RUNNER_TEMP/api.log" 2>&1 &
+          pid=$!
+          for _ in $(seq 30); do curl -fs http://127.0.0.1:8787/health >/dev/null && break; sleep 1; done
+          status=0
+          bash .github/scripts/smoke.sh .github/local-checks.txt || status=$?
+          kill "$pid"
+          cat "$RUNNER_TEMP/api.log"
+          exit "$status"
+      - name: A missing setting stops the server with its message
+        run: |
+          set -uo pipefail
+          output="$(NODE_ENV=production target/release/kmerhosting-api 2>&1)" && exit 1
+          grep -F "Missing required environment variable: SUPABASE_URL" <<<"$output"
+
+  assets:
+    name: Vendored Swagger UI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/check-swagger-ui.sh
+
+  audit:
+    name: Dependency advisories (cargo audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - run: cargo audit --deny warnings
+
+  shell:
+    name: Shell scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: bash -n and ShellCheck
+        run: |
+          scripts=(deploy/api.kmerhosting.com-deploy scripts/*.sh .github/scripts/*.sh)
+          for f in "${scripts[@]}"; do bash -n "$f"; done
+          shellcheck --version | head -2
+          shellcheck "${scripts[@]}"
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build -t kmerhosting-api:ci .
+      - name: It starts and answers /health
+        run: |
+          set -euo pipefail
+          docker run -d --name api -p 8787:8787 -e SUPABASE_URL=https://placeholder.supabase.co \
+            -e SUPABASE_SERVICE_ROLE_KEY=placeholder -e KMERHOSTING_GATEWAY_SECRET=placeholder kmerhosting-api:ci
+          for _ in $(seq 30); do curl -fs http://127.0.0.1:8787/health && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8787/health | grep -F '"status":"ok"'
+          docker logs api
+          docker rm -f api
