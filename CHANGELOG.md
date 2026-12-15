@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/KmerHosting/api-rust/compare/v0.2.0...v0.3.0) (2026-12-15)
+
+
+### Features
+
+* serve every customer operation of the account ([#2](https://github.com/KmerHosting/api-rust/issues/2)) ([d7f9b1a](https://github.com/KmerHosting/api-rust/commit/d7f9b1a3bac9be8378dcc79760aff08e4b6b9d2c))
+
 ## [0.2.0](https://github.com/KmerHosting/api-rust/compare/v0.1.0...v0.2.0) (2026-12-15)
 
 
