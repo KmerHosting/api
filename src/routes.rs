@@ -140,7 +140,7 @@ fn request_id() -> String {
 
 /// `new Date().toISOString()`.
 fn iso_now() -> String {
-    chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+    jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
 }
 
 /// A JSON object without the members whose value is `undefined` (`None`), as `JSON.stringify` drops them.

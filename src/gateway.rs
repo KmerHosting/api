@@ -91,7 +91,7 @@ pub fn target_url(config: &Config, product: Product, path: &str) -> String {
 
 /// Sends a signed request to a product service.
 pub async fn call_product(http: &reqwest::Client, config: &Config, call: GatewayCall<'_>) -> Result<ProductResponse> {
-    let timestamp = (chrono::Utc::now().timestamp_millis().div_euclid(1000)).to_string();
+    let timestamp = crate::security::now_ms().div_euclid(1000).to_string();
     let request_id = uuid::Uuid::new_v4().to_string();
     let raw_body = call.body.as_ref().map(js::stringify).unwrap_or_default();
     let body_hash = sha256(&raw_body);

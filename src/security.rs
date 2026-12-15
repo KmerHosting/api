@@ -73,31 +73,31 @@ pub fn require_scope(scopes: &[Value], scope: &str) -> Result<(), ApiError> {
 /// `Date.parse(text)` for the timestamp formats PostgREST returns, in milliseconds since the epoch.
 /// An unparseable text gives `None` (JavaScript's `NaN`), which never counts as expired.
 pub fn parse_date_ms(text: &str) -> Option<i64> {
-    use chrono::{DateTime, NaiveDate, NaiveDateTime};
-    if let Ok(t) = DateTime::parse_from_rfc3339(text) {
-        return Some(t.timestamp_millis());
-    }
-    // Postgres may print "2026-01-01 00:00:00+00"; JavaScript accepts a space and a short offset.
-    let normalized = text.replacen(' ', "T", 1);
-    for format in ["%Y-%m-%dT%H:%M:%S%.f%#z", "%Y-%m-%dT%H:%M%#z"] {
-        if let Ok(t) = DateTime::parse_from_str(&normalized, format) {
-            return Some(t.timestamp_millis());
-        }
+    // An RFC 3339 / ISO 8601 instant with an offset ("2026-01-01T00:00:00Z", "2026-01-01 00:00:00+00").
+    if let Ok(t) = text.parse::<jiff::Timestamp>() {
+        return Some(t.as_millisecond());
     }
     // A date alone is UTC midnight; a date-time without an offset is local time (the server runs in UTC).
-    if let Ok(d) = NaiveDate::parse_from_str(text, "%Y-%m-%d") {
-        return d.and_hms_opt(0, 0, 0).map(|t| t.and_utc().timestamp_millis());
+    if text.len() == 10
+        && let Ok(d) = text.parse::<jiff::civil::Date>()
+    {
+        return jiff::tz::Offset::UTC
+            .to_timestamp(d.to_datetime(jiff::civil::Time::midnight()))
+            .ok()
+            .map(|t| t.as_millisecond());
     }
-    for format in ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%dT%H:%M"] {
-        if let Ok(t) = NaiveDateTime::parse_from_str(&normalized, format) {
-            return Some(t.and_utc().timestamp_millis());
-        }
+    if let Ok(t) = text.parse::<jiff::civil::DateTime>() {
+        return jiff::tz::Offset::UTC.to_timestamp(t).ok().map(|t| t.as_millisecond());
     }
     None
 }
 
-fn now_ms() -> i64 {
-    chrono::Utc::now().timestamp_millis()
+/// `Date.now()`.
+pub fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
 }
 
 /// `Date.parse(value) <= Date.now()` for a JSON value (a non-string is converted with `String()` first).
