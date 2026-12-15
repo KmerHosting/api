@@ -118,17 +118,42 @@ cp -a /root/api.nginx.before-rust "$site" && nginx -t && systemctl reload nginx
 
 ## 5. Finish (after 48 hours without problems)
 
+The Rust build moves to the usual folder, unit and port (a restart of a few seconds), and the
+Bun folder and unit are kept aside to go back if ever needed.
+
 ```sh
-cp -a /etc/systemd/system/api.kmerhosting.com.service /root/api.kmerhosting.com.service.bun
+old=$(systemctl show -p FragmentPath --value api.kmerhosting.com.service); echo "$old"
+cp -a "$old" /root/api.kmerhosting.com.service.bun
 systemctl stop api.kmerhosting.com.service
 mv /opt/api.kmerhosting.com /opt/api.kmerhosting.com-bun && mv /opt/api.kmerhosting.com-rust /opt/api.kmerhosting.com
-install -m 0644 /opt/api.kmerhosting.com/deploy/api.kmerhosting.com.service /opt/api.kmerhosting.com/deploy/api.kmerhosting.com-auto-deploy.* /etc/systemd/system/
-install -m 0755 /opt/api.kmerhosting.com/deploy/api.kmerhosting.com-deploy /usr/local/sbin/api.kmerhosting.com-deploy
+sed -e 's#/opt/api.kmerhosting.com-rust#/opt/api.kmerhosting.com#g' -e 's#PORT=28790 #PORT=8790 #' -e 's# (Rust, cutover)##' \
+    /etc/systemd/system/api.kmerhosting.com-rust.service > "$old"
 systemctl daemon-reload && systemctl start api.kmerhosting.com.service
 curl -fsS http://127.0.0.1:8790/health
+site=$(readlink -f "$(grep -Rl 'server_name api.kmerhosting.com' /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ | head -n1)")
 sed -i 's#proxy_pass http://127.0.0.1:28790#proxy_pass http://127.0.0.1:8790#g' "$site"
 nginx -t && systemctl reload nginx
-systemctl disable --now api.kmerhosting.com-rust && systemctl enable --now api.kmerhosting.com-auto-deploy.timer
+systemctl disable --now api.kmerhosting.com-rust && rm /etc/systemd/system/api.kmerhosting.com-rust.service && systemctl daemon-reload
 ```
 
-The timer then deploys each verified `main` of this repository, as it did for the Bun one.
+## Updates from GitHub releases (after the finish)
+
+Each release that Release Please publishes gets a static build attached by GitHub Actions
+(`artifacts.yml`). The server only downloads it: no compiler, no checkout, no token (public
+repository). The timer checks every five minutes; a release whose health check fails is switched
+back at once and not retried.
+
+```sh
+cd /opt/api.kmerhosting.com                         # the unpacked release (or a checkout) that holds deploy/
+install -d -m 0755 /etc/kmerhosting
+install -m 0755 deploy/release-deploy.sh /usr/local/sbin/kh-release-deploy
+install -m 0644 deploy/api.kmerhosting.com.release.env /etc/kmerhosting/
+install -m 0644 deploy/systemd/api.kmerhosting.com-release-deploy.service deploy/systemd/api.kmerhosting.com-release-deploy.timer /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now api.kmerhosting.com-release-deploy.timer
+systemctl start api.kmerhosting.com-release-deploy && journalctl -u api.kmerhosting.com-release-deploy -n 20 --no-pager
+```
+
+Check the paths in `/etc/kmerhosting/api.kmerhosting.com.release.env` against the server first. To install a
+given release by hand: `kh-release-deploy /etc/kmerhosting/api.kmerhosting.com.release.env v1.2.3`; to retry a
+release that failed here: add `KH_FORCE=1` in front. To pause updates:
+`systemctl disable --now api.kmerhosting.com-release-deploy.timer`.
