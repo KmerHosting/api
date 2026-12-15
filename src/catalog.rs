@@ -16,7 +16,7 @@ use serde_json::{Map, Value, json};
 
 use crate::delegated::{FunctionCall, Routing};
 use crate::error::{ApiError, Result};
-use crate::gateway::encode_uri_component;
+use crate::gateway::{Product, encode_uri_component};
 use crate::security::sha256;
 
 /// Where an operation goes.
@@ -37,6 +37,18 @@ pub enum Target {
     },
     /// An Email Hosting action (`eh-mail-api`) through `dashboard-product-gateway`.
     Email(&'static str),
+    /// An LXC VPS feature (`/instances/{serviceId}/{feature}` with `action`), sent to the LXC service
+    /// through the signed product gateway, like the other `/v1/lxc` routes.
+    Lxc(&'static str, &'static str),
+}
+
+/// The call an operation makes.
+#[derive(Debug, Clone)]
+pub enum Call {
+    /// A signed call to a dashboard function.
+    Function(FunctionCall),
+    /// A signed call to a product service.
+    Product { product: Product, path: String, body: Value },
 }
 
 /// Extra handling of a few operations.
@@ -149,10 +161,11 @@ const EMAIL: &str = "Email Hosting";
 const HOSTING: &str = "Shared Hosting";
 const PARTNERS: &str = "Partner and Reseller";
 const AFFILIATES: &str = "Affiliate";
+const LXC: &str = "LXC";
 
 /// Every catalogue operation.
 pub static CATALOG: LazyLock<Vec<Op>> = LazyLock::new(|| {
-    use Target::{Action, Email, Function, Query};
+    use Target::{Action, Email, Function, Lxc, Query};
     vec![
         // Account
         Op::new(
@@ -1743,6 +1756,125 @@ pub static CATALOG: LazyLock<Vec<Op>> = LazyLock::new(|| {
         .write()
         .doc(AFFILIATES, "Request a payout to a payout method set up in the dashboard")
         .fields(&[("*methodId", "string")]),
+        Op::new(
+            "GET",
+            "/v1/lxc/instances/{serviceId}/domains",
+            "lxc.domains.list",
+            "lxc:read",
+            Lxc("domains", "list"),
+        )
+        .doc(
+            LXC,
+            "Web domains routed to the VPS, the free subdomain limit and the IPv4 to point at",
+        ),
+        Op::new(
+            "POST",
+            "/v1/lxc/instances/{serviceId}/domains/check",
+            "lxc.domains.check",
+            "lxc:read",
+            Lxc("domains", "check"),
+        )
+        .doc(LXC, "Check where a domain points compared with the VPS")
+        .fields(&[("*domain", "string")]),
+        Op::new(
+            "POST",
+            "/v1/lxc/instances/{serviceId}/domains",
+            "lxc.domains.create",
+            "domains:write",
+            Lxc("domains", "create"),
+        )
+        .write()
+        .doc(
+            LXC,
+            "Route a domain, or a free KmerHosting subdomain (free: true), to a port of the VPS with HTTPS",
+        )
+        .fields(&[("domain", "string"), ("free", "boolean"), ("targetPort", "integer")]),
+        Op::new(
+            "PATCH",
+            "/v1/lxc/instances/{serviceId}/domains/{id}",
+            "lxc.domains.update",
+            "domains:write",
+            Lxc("domains", "update"),
+        )
+        .write()
+        .doc(LXC, "Change the internal port a domain route points to")
+        .fields(&[("*targetPort", "integer")]),
+        Op::new(
+            "DELETE",
+            "/v1/lxc/instances/{serviceId}/domains/{id}",
+            "lxc.domains.delete",
+            "domains:write",
+            Lxc("domains", "delete"),
+        )
+        .write()
+        .doc(LXC, "Remove a domain route"),
+        Op::new(
+            "POST",
+            "/v1/lxc/instances/{serviceId}/upgrade/quote",
+            "lxc.upgrade.quote",
+            "lxc:read",
+            Lxc("upgrade", "quote"),
+        )
+        .doc(LXC, "Price of an upgrade to a bigger plan")
+        .fields(&[("*targetPlan", "string")]),
+        Op::new(
+            "POST",
+            "/v1/lxc/instances/{serviceId}/upgrade",
+            "lxc.upgrade.purchase",
+            "orders:write",
+            Lxc("upgrade", "purchase"),
+        )
+        .write()
+        .doc(LXC, "Upgrade the VPS to a bigger plan, paid from the account credit")
+        .fields(&[("*targetPlan", "string")]),
+        Op::new(
+            "POST",
+            "/v1/lxc/instances/{serviceId}/storage/quote",
+            "lxc.storage.quote",
+            "lxc:read",
+            Lxc("storage-addon", "quote"),
+        )
+        .doc(LXC, "Price of extra storage blocks")
+        .fields(&[("blocks", "integer")]),
+        Op::new(
+            "POST",
+            "/v1/lxc/instances/{serviceId}/storage",
+            "lxc.storage.purchase",
+            "orders:write",
+            Lxc("storage-addon", "purchase"),
+        )
+        .write()
+        .keyed("idempotencyKey")
+        .doc(LXC, "Add storage blocks, paid from the account credit")
+        .fields(&[("blocks", "integer")]),
+        Op::new(
+            "GET",
+            "/v1/lxc/instances/{serviceId}/ssh-keys",
+            "lxc.ssh_keys.list",
+            "lxc:read",
+            Lxc("ssh-keys", "list"),
+        )
+        .doc(LXC, "SSH keys allowed on the VPS"),
+        Op::new(
+            "POST",
+            "/v1/lxc/instances/{serviceId}/ssh-keys",
+            "lxc.ssh_keys.add",
+            "lxc:credentials:write",
+            Lxc("ssh-keys", "add"),
+        )
+        .write()
+        .doc(LXC, "Allow an SSH public key on the VPS")
+        .fields(&[("*publicKey", "string")]),
+        Op::new(
+            "POST",
+            "/v1/lxc/instances/{serviceId}/ssh-keys/remove",
+            "lxc.ssh_keys.remove",
+            "lxc:credentials:write",
+            Lxc("ssh-keys", "remove"),
+        )
+        .write()
+        .doc(LXC, "Remove an SSH key by its fingerprint")
+        .fields(&[("*fingerprint", "string")]),
     ]
 });
 
@@ -1829,7 +1961,7 @@ const RECHARGE_GATEWAYS: [&str; 4] = ["camerpay", "paypal", "notchpay", "camerpa
 
 /// The call for an operation: `input` is the caller's body (or query), `params` the path parameters,
 /// `key` the value for [`Op::inject`].
-pub fn prepare(op: &Op, mut input: Map<String, Value>, params: &[(&'static str, String)], key: Option<String>) -> Result<FunctionCall> {
+pub fn prepare(op: &Op, mut input: Map<String, Value>, params: &[(&'static str, String)], key: Option<String>) -> Result<Call> {
     match op.special {
         Special::Recharge => {
             let gateway = input
@@ -1868,6 +2000,7 @@ pub fn prepare(op: &Op, mut input: Map<String, Value>, params: &[(&'static str, 
     }
     let mut product_path = match op.target {
         Target::Product { path, .. } => path.to_string(),
+        Target::Lxc(feature, _) => format!("/instances/{{serviceId}}/{feature}"),
         _ => String::new(),
     };
     for (name, value) in params {
@@ -1878,11 +2011,13 @@ pub fn prepare(op: &Op, mut input: Map<String, Value>, params: &[(&'static str, 
             input.insert((*name).to_string(), json!(value));
         }
     }
-    let call = |function: &'static str, route: &str, routing: Routing, body: Value| FunctionCall {
-        function,
-        route: route.to_string(),
-        routing,
-        body,
+    let call = |function: &'static str, route: &str, routing: Routing, body: Value| {
+        Call::Function(FunctionCall {
+            function,
+            route: route.to_string(),
+            routing,
+            body,
+        })
     };
     Ok(match op.target {
         Target::Function(function, route) => call(function, route, Routing::Suffix, Value::Object(input)),
@@ -1914,6 +2049,14 @@ pub fn prepare(op: &Op, mut input: Map<String, Value>, params: &[(&'static str, 
                 Routing::Suffix,
                 json!({ "product": "emails", "service": "api", "method": "POST", "path": "/", "payload": Value::Object(input), "query": {} }),
             )
+        }
+        Target::Lxc(_, action) => {
+            input.insert("action".into(), json!(action));
+            Call::Product {
+                product: Product::Lxc,
+                path: product_path,
+                body: Value::Object(input),
+            }
         }
     })
 }
@@ -2050,7 +2193,7 @@ mod tests {
     #[test]
     fn builds_product_calls_with_ids_in_the_product_path() {
         let (op, params) = find("PUT", "/v1/domains/contacts/11111111-1111-4111-8111-111111111111").unwrap();
-        let call = prepare(op, Map::new(), &params, None).unwrap();
+        let call = function(prepare(op, Map::new(), &params, None).unwrap());
         assert_eq!(call.function, "dashboard-product-gateway");
         assert_eq!(call.body["path"], "/contacts/11111111-1111-4111-8111-111111111111");
         assert_eq!(call.body["method"], "PUT");
@@ -2063,11 +2206,44 @@ mod tests {
         let body = |g: &str| json!({ "amountUsd": 5, "gateway": g }).as_object().unwrap().clone();
         assert!(prepare(op, body("stripe"), &params, Some("k".into())).is_err());
         assert!(prepare(op, Map::new(), &params, Some("k".into())).is_err());
-        let call = prepare(op, body("NotchPay"), &params, Some("k".into())).unwrap();
+        let call = function(prepare(op, body("NotchPay"), &params, Some("k".into())).unwrap());
         assert_eq!(call.body["gateway"], "notchpay");
         assert_eq!(call.body["paymentCountry"], "CM");
         assert_eq!(call.body["requestKey"], "k");
         let (status, params) = find("GET", "/v1/billing/recharges/KH-CARD-1").unwrap();
         assert!(prepare(status, Map::new(), &params, None).is_err());
+    }
+
+    fn function(call: Call) -> FunctionCall {
+        match call {
+            Call::Function(call) => call,
+            Call::Product { .. } => panic!("expected a function call"),
+        }
+    }
+
+    #[test]
+    fn sends_lxc_features_to_the_instance_with_their_action() {
+        let id = "11111111-1111-4111-8111-111111111111";
+        let route = "22222222-2222-4222-8222-222222222222";
+        let (op, params) = find("PATCH", &format!("/v1/lxc/instances/{id}/domains/{route}")).unwrap();
+        assert_eq!(op.scope, "domains:write");
+        let body = json!({ "targetPort": 8080, "action": "delete" }).as_object().unwrap().clone();
+        let Call::Product { product, path, body } = prepare(op, body, &params, None).unwrap() else {
+            panic!("expected a product call")
+        };
+        assert_eq!(product, Product::Lxc);
+        assert_eq!(path, format!("/instances/{id}/domains"));
+        assert_eq!(body, json!({ "targetPort": 8080, "action": "update", "id": route }));
+        let (op, params) = find("POST", &format!("/v1/lxc/instances/{id}/storage")).unwrap();
+        assert_eq!(op.scope, "orders:write");
+        let Call::Product { path, body, .. } = prepare(op, Map::new(), &params, Some("k".repeat(36))).unwrap() else {
+            panic!()
+        };
+        assert_eq!(path, format!("/instances/{id}/storage-addon"));
+        assert_eq!(body, json!({ "action": "purchase", "idempotencyKey": "k".repeat(36) }));
+        let (op, _) = find("POST", &format!("/v1/lxc/instances/{id}/ssh-keys/remove")).unwrap();
+        assert_eq!(op.scope, "lxc:credentials:write");
+        let (op, _) = find("POST", &format!("/v1/lxc/instances/{id}/domains/check")).unwrap();
+        assert!(!op.write);
     }
 }

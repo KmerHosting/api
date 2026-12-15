@@ -17,7 +17,7 @@ use axum::response::Response;
 use regex::{Regex, RegexBuilder};
 use serde_json::{Map, Value, json};
 
-use crate::catalog::{self, Op, Special};
+use crate::catalog::{self, Call, Op, Special};
 use crate::charges::{CHARGE_SCOPE, create_charge_request, read_charge_request};
 use crate::config::Config;
 use crate::delegated::{FunctionCall, FunctionResponse, call_function};
@@ -542,10 +542,55 @@ async fn delegate(state: &AppState, principal: &Principal, id: &str, call: &Func
     Ok(response)
 }
 
+/// A catalogue call: a dashboard function, or a product service. A product's plain-text error
+/// (`{"error": "..."}`) keeps its message.
+async fn run_call(state: &AppState, principal: &Principal, id: &str, call: Call) -> Result<FunctionResponse> {
+    match call {
+        Call::Function(call) => delegate(state, principal, id, &call).await,
+        Call::Product { product, path, body } => {
+            let user = product_user_id(state.store.as_ref(), principal, product).await?;
+            let response = call_product(
+                &state.http,
+                &state.config,
+                GatewayCall {
+                    product,
+                    product_user_id: &user,
+                    method: "POST",
+                    path: &path,
+                    body: Some(body),
+                },
+            )
+            .await?;
+            if response.status >= 400 {
+                if let Some(message) = response.payload.get("error").and_then(Value::as_str) {
+                    let code = if response.payload.get("needsTopup") == Some(&Value::Bool(true)) {
+                        "insufficient_credit"
+                    } else {
+                        "product_request_failed"
+                    };
+                    let status = if (400..600).contains(&response.status) {
+                        response.status
+                    } else {
+                        502
+                    };
+                    return Err(ApiError::new(status, code, message).into());
+                }
+                return Err(product_error(&response).into());
+            }
+            Ok(FunctionResponse {
+                status: response.status,
+                payload: response.payload,
+                bytes: Bytes::new(),
+                content_type: Some("application/json".into()),
+            })
+        }
+    }
+}
+
 async fn perform_read(state: &AppState, principal: &Principal, id: &str, read: Read) -> Result<Output> {
     if let Read::Catalog { op, params, input } = read {
         let call = catalog::prepare(op, input?, &params, None)?;
-        let response = delegate(state, principal, id, &call).await?;
+        let response = run_call(state, principal, id, call).await?;
         let content_type = response.content_type.unwrap_or_default();
         if op.special == Special::File && !content_type.starts_with("application/json") {
             return Ok(Output::File {
@@ -701,7 +746,7 @@ async fn perform_work(
             let credential = js::template(principal.id().as_ref());
             let derived = op.inject.map(|_| catalog::derived_key(&credential, op.operation, key));
             let call = catalog::prepare(op, body.clone(), &params, derived)?;
-            let response = delegate(state, principal, id, &call).await?;
+            let response = run_call(state, principal, id, call).await?;
             Ok((response.payload, response.status))
         }
     }

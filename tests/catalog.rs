@@ -294,3 +294,40 @@ async fn documents_every_catalogue_operation() {
         assert!(documented["description"].as_str().unwrap().contains(op.scope));
     }
 }
+
+/// LXC features go to the LXC service through the product gateway, signed like the other `/v1/lxc` routes.
+async fn lxc_setup(status: u16, body: &str, scopes: &[&str]) -> (kmerhosting_api::AppState, ProductMock) {
+    let products = ProductMock::start(status, body).await;
+    let settings = config(&products.base, false);
+    (state(settings, store(scopes, &["127.0.0.1"])), products)
+}
+
+#[tokio::test]
+async fn sends_lxc_features_to_the_instance_with_their_action() {
+    let instance = "22222222-2222-4222-8222-222222222222";
+    let (app, products) = lxc_setup(202, r#"{"ok":true,"status":"applying"}"#, &["orders:write"]).await;
+    let path = format!("/v1/lxc/instances/{instance}/upgrade");
+    let response = send(&app, "POST", &path, &[AUTH, KEY, IP], Some(r#"{"targetPlan":"t2g"}"#)).await;
+    assert_eq!(response.status, 202, "{}", response.text);
+    let received = &products.received()[0];
+    assert_eq!(received.url, format!("/lxc?path=%2Finstances%2F{instance}%2Fupgrade"));
+    let sent: Value = serde_json::from_str(&received.body).unwrap();
+    assert_eq!(sent, json!({ "targetPlan": "t2g", "action": "purchase" }));
+
+    let read = send(&app, "GET", &format!("/v1/lxc/instances/{instance}/ssh-keys"), &[AUTH], None).await;
+    assert_eq!((read.status, read.code()), (403, "insufficient_scope"));
+}
+
+#[tokio::test]
+async fn keeps_the_lxc_message_when_credit_is_short() {
+    let (app, _) = lxc_setup(
+        409,
+        r#"{"error":"Not enough credit. Add credit to continue.","needsTopup":true}"#,
+        &["orders:write"],
+    )
+    .await;
+    let path = "/v1/lxc/instances/22222222-2222-4222-8222-222222222222/storage";
+    let response = send(&app, "POST", path, &[AUTH, KEY, IP], Some(r#"{"blocks":2}"#)).await;
+    assert_eq!((response.status, response.code()), (409, "insufficient_credit"));
+    assert_eq!(response.json["error"]["message"], "Not enough credit. Add credit to continue.");
+}

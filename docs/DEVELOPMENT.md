@@ -31,7 +31,7 @@ Keep API keys on your server. Never use them in browser code, mobile apps, repos
 - Email Hosting: plans, purchase and renewal, mailboxes, passwords, storage, aliases, forwarders, DNS, cancellation
 - Shared and Reseller Hosting: plans, purchase, renewal, storage, upgrade and downgrade, credentials, panel access, cancellation
 - Partner and reseller program: orders, VPS pools and their servers and domains; affiliate earnings and payouts
-- LXC VPS inventory, metrics, power, snapshots, credentials, reinstall, terminal tickets and subscription settings
+- LXC VPS inventory, metrics, power, snapshots, credentials, reinstall, terminal tickets and subscription settings; web domains and free subdomains, SSH keys, plan upgrades and extra storage (upgrades and storage are paid from credit with `orders:write`)
 - Existing KVM VPS inventory, power, credentials, lifecycle and snapshots (no new KVM servers are sold)
 
 Supported actions are limited to resources owned by the authenticated account.
