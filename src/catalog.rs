@@ -2118,6 +2118,9 @@ pub fn openapi_paths(paths: &mut Map<String, Value>) {
             parameters.push(json!({ "$ref": "#/components/parameters/IdempotencyKey" }));
         }
         item.insert("description".into(), json!(description));
+        // Read by the SDK, the CLI and the MCP server to name and check the operation.
+        item.insert("x-kmerhosting-operation".into(), json!(op.operation));
+        item.insert("x-kmerhosting-scope".into(), json!(op.scope));
         if !parameters.is_empty() {
             item.insert("parameters".into(), Value::Array(parameters));
         }
