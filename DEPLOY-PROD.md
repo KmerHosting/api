@@ -1,5 +1,9 @@
 # Production cutover: api.kmerhosting.com
 
+> **New server from zero:** follow `NEW-SERVER.md` in the private `KmerHosting/kmerhosting-supabase`
+> (what runs where, ports, DNS, values to copy, final checks). This file covers the switch on the
+> current server.
+
 The Rust gateway is a drop-in replacement for the Bun one: same routes and JSON, same environment
 file, user and port. It starts on port 28790 next to the running gateway, nginx switches only after
 the health checks pass, and the Bun gateway keeps running so one nginx reload rolls back.
