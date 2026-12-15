@@ -133,17 +133,25 @@ async fn serves_the_openapi_document_and_keeps_every_typescript_operation_unchan
     let typescript: Value = serde_json::from_str(include_str!("fixtures/openapi.ts.json")).unwrap();
     for (path, item) in typescript["paths"].as_object().unwrap() {
         for (method, operation) in item.as_object().unwrap() {
-            assert_eq!(&schema.json["paths"][path][method], operation, "{method} {path} changed");
+            // The only addition is the operation's name, read by the SDK, the CLI and the MCP server.
+            let mut served = schema.json["paths"][path][method].clone();
+            if let Some(served) = served.as_object_mut() {
+                assert!(served.remove("x-kmerhosting-operation").is_some(), "{method} {path} has no name");
+            }
+            assert_eq!(&served, operation, "{method} {path} changed");
         }
     }
     assert_eq!(schema.json["components"], typescript["components"]);
     assert_eq!(schema.header("content-type"), Some("application/json; charset=utf-8"));
     assert_eq!(schema.header("cache-control"), Some("no-store"));
     assert_eq!(schema.header("x-request-id").map(str::len), Some(36));
-    // Every authenticated operation documents the rate limit and has an operation id.
+    // Every authenticated operation documents the rate limit and has an operation id and a unique name.
+    let mut names = std::collections::HashSet::new();
     for (path, item) in schema.json["paths"].as_object().unwrap() {
         for (method, op) in item.as_object().unwrap() {
             assert!(op["operationId"].is_string(), "{method} {path}");
+            let name = op["x-kmerhosting-operation"].as_str().unwrap_or_default();
+            assert!(!name.is_empty() && names.insert(name.to_string()), "{method} {path}: {name}");
             if op.get("security").is_none() {
                 assert_eq!(
                     op["responses"]["429"]["$ref"], "#/components/responses/RateLimited",
