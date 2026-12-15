@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Pull the latest main, build and test the Rust gateway, then swap the binary and restart.
+# Needs a Rust toolchain for the kmerapi user (rustup, cargo at /usr/local/bin/cargo or ~kmerapi/.cargo/bin).
+set -Eeuo pipefail
+
+exec 9>/run/lock/api.kmerhosting.com-deploy.lock
+flock -n 9 || exit 0
+
+app=/opt/api.kmerhosting.com
+cargo=/usr/local/bin/cargo
+[[ -x "$cargo" ]] || cargo=/home/kmerapi/.cargo/bin/cargo
+
+cd "$app"
+runuser -u kmerapi -- git fetch --quiet origin main
+current_commit="$(runuser -u kmerapi -- git rev-parse HEAD)"
+target_commit="$(runuser -u kmerapi -- git rev-parse origin/main)"
+if [[ "$current_commit" == "$target_commit" ]]; then
+  exit 0
+fi
+
+runuser -u kmerapi -- git merge --ff-only "$target_commit"
+runuser -u kmerapi -- "$cargo" test --locked --quiet
+runuser -u kmerapi -- "$cargo" build --release --locked --quiet
+# Swap the binary atomically: the running service keeps its old inode until the restart.
+runuser -u kmerapi -- install -D -m 0755 target/release/kmerhosting-api bin/kmerhosting-api.new
+runuser -u kmerapi -- mv -f bin/kmerhosting-api.new bin/kmerhosting-api
+systemctl restart api.kmerhosting.com.service
+curl --fail --silent --show-error --retry 10 --retry-delay 1 https://api.kmerhosting.com/health >/dev/null
