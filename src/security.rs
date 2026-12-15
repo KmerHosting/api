@@ -15,7 +15,7 @@ static IPV4: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// Scopes whose operations also require the caller's IPv4 to be on the key's allowlist.
-pub const DANGEROUS_SCOPES: [&str; 9] = [
+pub const DANGEROUS_SCOPES: [&str; 14] = [
     "lxc:power:write",
     "lxc:snapshots:write",
     "lxc:credentials:write",
@@ -24,6 +24,53 @@ pub const DANGEROUS_SCOPES: [&str; 9] = [
     "kvm:power:write",
     "kvm:snapshots:write",
     "kvm:credentials:write",
+    "charges:write",
+    "orders:write",
+    "domains:transfer:write",
+    "email:credentials:write",
+    "hosting:credentials:write",
+    "affiliate:payouts:write",
+];
+
+/// Every scope a credential can hold (the dashboard offers the same list).
+pub const KNOWN_SCOPES: [&str; 38] = [
+    "account:read",
+    "account:usage:read",
+    "account:write",
+    "services:read",
+    "support:read",
+    "support:write",
+    "billing:read",
+    "billing:write",
+    "orders:write",
+    "domains:read",
+    "domains:write",
+    "domains:dns:write",
+    "domains:transfer:write",
+    "email:read",
+    "email:write",
+    "email:credentials:write",
+    "hosting:read",
+    "hosting:write",
+    "hosting:panel:access",
+    "hosting:credentials:write",
+    "reseller:read",
+    "reseller:write",
+    "affiliate:read",
+    "affiliate:write",
+    "affiliate:payouts:write",
+    "lxc:read",
+    "lxc:power:write",
+    "lxc:snapshots:write",
+    "lxc:credentials:write",
+    "lxc:reinstall",
+    "lxc:terminal:access",
+    "lxc:subscription:write",
+    "kvm:read",
+    "kvm:power:write",
+    "kvm:snapshots:write",
+    "kvm:credentials:write",
+    "kvm:subscription:write",
     "charges:write",
 ];
 

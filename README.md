@@ -22,8 +22,10 @@
 
 ---
 
-Account, services, domains and DNS, email and shared hosting, LXC and KVM servers: every action
-limited to the resources of the authenticated account, on the KmerHosting Supabase backend.
+Everything a customer can do in the KmerHosting Dashboard for their own account: profile,
+notifications, support tickets, billing documents, credit recharges, Domains and DNS, Email Hosting,
+Shared and Reseller Hosting, LXC and existing KVM servers, the partner and reseller program and the
+affiliate program. Every action is limited to the resources of the authenticated account.
 
 ## Quick start
 
@@ -34,6 +36,8 @@ curl https://api.kmerhosting.com/v1/services \
 ```
 
 - **Writes** need an `Idempotency-Key` header.
+- **Purchases and renewals** are paid from account credit, with the `orders:write` scope.
+- **Recharges** start a CamerPay or NotchPay payment; the customer confirms it on the payment page.
 - **Dangerous operations** need their own scope and a key locked to trusted IPv4 addresses.
 - **Charge requests** let merchant applications ask a customer to pay from their credit.
 - **Keys stay on your server**, never in browser code, apps or logs.

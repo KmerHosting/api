@@ -17,10 +17,12 @@ use axum::response::Response;
 use regex::{Regex, RegexBuilder};
 use serde_json::{Map, Value, json};
 
+use crate::catalog::{self, Op, Special};
 use crate::charges::{CHARGE_SCOPE, create_charge_request, read_charge_request};
 use crate::config::Config;
+use crate::delegated::{FunctionCall, FunctionResponse, call_function};
 use crate::error::{ApiError, Error, Result};
-use crate::gateway::{GatewayCall, Product, call_product, product_error};
+use crate::gateway::{GatewayCall, Product, ProductResponse, call_product, product_error};
 use crate::js;
 use crate::openapi;
 use crate::security::{
@@ -86,7 +88,8 @@ async fn entry(State(state): State<AppState>, request: axum::extract::Request) -
     let Ok(body) = axum::body::to_bytes(body, MAX_BODY_BYTES).await else {
         return plain(StatusCode::PAYLOAD_TOO_LARGE, Body::empty());
     };
-    let request = ApiRequest::new(parts.method.as_str(), parts.uri.path(), parts.headers, body);
+    let raw = parts.uri.path_and_query().map(|p| p.as_str()).unwrap_or_else(|| parts.uri.path());
+    let request = ApiRequest::new(parts.method.as_str(), raw, parts.headers, body);
     handle(&state, &request).await
 }
 
@@ -96,15 +99,20 @@ pub struct ApiRequest {
     pub method: String,
     /// `new URL(request.url).pathname`: the normalised path, trailing slash kept.
     pub pathname: String,
+    /// The query string, without `?` (empty when there is none).
+    pub query: String,
     pub headers: HeaderMap,
     pub body: Bytes,
 }
 
 impl ApiRequest {
+    /// `raw_path` may carry a query string (`/v1/notifications?limit=20`).
     pub fn new(method: &str, raw_path: &str, headers: HeaderMap, body: Bytes) -> Self {
+        let (path, query) = raw_path.split_once('?').unwrap_or((raw_path, ""));
         ApiRequest {
             method: method.to_string(),
-            pathname: normalize_pathname(raw_path),
+            pathname: normalize_pathname(path),
+            query: query.to_string(),
             headers,
             body,
         }
@@ -506,9 +514,55 @@ enum Read {
         body: Option<Value>,
         owned: Option<(String, Owned)>,
     },
+    /// A catalogue operation: the caller's query (or JSON body) and the path parameters.
+    Catalog {
+        op: &'static Op,
+        params: Vec<(&'static str, String)>,
+        input: Result<Map<String, Value>>,
+    },
 }
 
-async fn perform_read(state: &AppState, principal: &Principal, read: Read) -> Result<Value> {
+/// What a read answers: JSON data, or a file passed through as it is.
+enum Output {
+    Json(Value),
+    File { bytes: Bytes, content_type: String },
+}
+
+/// A signed call to a dashboard function for the credential's owner. A 4xx or 5xx answer becomes
+/// the API error with the function's own code and message.
+async fn delegate(state: &AppState, principal: &Principal, id: &str, call: &FunctionCall) -> Result<FunctionResponse> {
+    let response = call_function(&state.http, &state.config, &principal.user(), id, call).await?;
+    if response.status >= 400 {
+        let failed = ProductResponse {
+            status: response.status,
+            payload: response.payload,
+        };
+        return Err(product_error(&failed).into());
+    }
+    Ok(response)
+}
+
+async fn perform_read(state: &AppState, principal: &Principal, id: &str, read: Read) -> Result<Output> {
+    if let Read::Catalog { op, params, input } = read {
+        let call = catalog::prepare(op, input?, &params, None)?;
+        let response = delegate(state, principal, id, &call).await?;
+        let content_type = response.content_type.unwrap_or_default();
+        if op.special == Special::File && !content_type.starts_with("application/json") {
+            return Ok(Output::File {
+                bytes: response.bytes,
+                content_type: if content_type.is_empty() {
+                    "application/pdf".into()
+                } else {
+                    content_type
+                },
+            });
+        }
+        return Ok(Output::Json(response.payload));
+    }
+    read_data(state, principal, read).await.map(Output::Json)
+}
+
+async fn read_data(state: &AppState, principal: &Principal, read: Read) -> Result<Value> {
     let db = state.store.as_ref();
     let user = principal.user();
     match read {
@@ -580,6 +634,7 @@ async fn perform_read(state: &AppState, principal: &Principal, read: Read) -> Re
             }
             Ok(forward_call(state, principal, product, if product == Product::Domain { "GET" } else { "POST" }, &path, body).await?.0)
         }
+        Read::Catalog { .. } => unreachable!("catalogue reads are answered by perform_read"),
     }
 }
 
@@ -614,6 +669,41 @@ impl Write {
     fn owned(mut self, service_id: &str, kind: Owned) -> Self {
         self.owned = Some((service_id.to_string(), kind));
         self
+    }
+}
+
+/// What a write route does: a product call, or a catalogue operation.
+enum Work {
+    Product(Write),
+    Catalog {
+        op: &'static Op,
+        params: Vec<(&'static str, String)>,
+    },
+}
+
+impl From<Write> for Work {
+    fn from(write: Write) -> Self {
+        Work::Product(write)
+    }
+}
+
+async fn perform_work(
+    state: &AppState,
+    principal: &Principal,
+    id: &str,
+    key: &str,
+    body: &Map<String, Value>,
+    work: Work,
+) -> Result<(Value, u16)> {
+    match work {
+        Work::Product(write) => perform_write(state, principal, body, write).await,
+        Work::Catalog { op, params } => {
+            let credential = js::template(principal.id().as_ref());
+            let derived = op.inject.map(|_| catalog::derived_key(&credential, op.operation, key));
+            let call = catalog::prepare(op, body.clone(), &params, derived)?;
+            let response = delegate(state, principal, id, &call).await?;
+            Ok((response.payload, response.status))
+        }
     }
 }
 
@@ -664,20 +754,24 @@ async fn read_route(state: &AppState, request: &ApiRequest, id: &str, scope: &st
     let principal = authenticate(db, request).await?;
     let result = async {
         check_access(&principal, scope, request)?;
-        perform_read(state, &principal, read).await
+        perform_read(state, &principal, id, read).await
     }
     .await;
     match result {
-        Ok(data) => {
+        Ok(output) => {
             let _ = record_usage(db, &principal, id, operation, "succeeded", request, "read", 200).await;
-            Ok(json_response(
-                state,
-                request,
-                Some(&json!({ "data": data, "request_id": id })),
-                200,
-                id,
-                &[],
-            ))
+            Ok(match output {
+                Output::Json(data) => json_response(state, request, Some(&json!({ "data": data, "request_id": id })), 200, id, &[]),
+                Output::File { bytes, content_type } => {
+                    let mut headers = cors_headers(request, &state.config.cors_origins);
+                    set(&mut headers, "Content-Type", &content_type);
+                    set(&mut headers, "X-Request-Id", id);
+                    set(&mut headers, "Cache-Control", "no-store");
+                    let mut response = plain(StatusCode::OK, Body::from(bytes));
+                    *response.headers_mut() = headers;
+                    response
+                }
+            })
         }
         Err(error) => {
             let _ = record_usage(db, &principal, id, operation, "rejected", request, "read", error.status_or(500)).await;
@@ -705,8 +799,9 @@ async fn write_route(
     scope: &str,
     operation: &str,
     path: &str,
-    write: Write,
+    work: impl Into<Work>,
 ) -> Result<Response> {
+    let work = work.into();
     let db = state.store.as_ref();
     let principal = authenticate(db, request).await?;
     if let Err(error) = check_access(&principal, scope, request) {
@@ -777,7 +872,7 @@ async fn write_route(
         }
         _ => {}
     }
-    let (status, response_body) = match perform_write(state, &principal, &body, write).await {
+    let (status, response_body) = match perform_work(state, &principal, id, &key, &body, work).await {
         Ok((data, upstream_status)) => {
             let status = if upstream_status == 201 || upstream_status == 202 {
                 upstream_status
@@ -1319,6 +1414,18 @@ async fn route(state: &AppState, request: &ApiRequest, id: &str) -> Result<Respo
             }
             _ => {}
         }
+    }
+    if let Some((op, params)) = catalog::find(method, path) {
+        if op.write {
+            let work = Work::Catalog { op, params };
+            return write_route(state, request, id, op.scope, op.operation, path, work).await;
+        }
+        let input = if method == "GET" {
+            Ok(catalog::query_members(&request.query))
+        } else {
+            json_body(request).map(|(_, body)| body)
+        };
+        return read_route(state, request, id, op.scope, op.operation, Read::Catalog { op, params, input }).await;
     }
     Err(ApiError::new(404, "not_found", "The requested endpoint does not exist.").into())
 }

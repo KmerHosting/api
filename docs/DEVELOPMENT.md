@@ -23,14 +23,36 @@ Keep API keys on your server. Never use them in browser code, mobile apps, repos
 
 ## Available resources
 
-- Account, API activity and services
-- Domains, DNS and nameservers
-- Email Hosting
-- Shared Hosting
+- Account: summary, analysis, activity, profile, data export, notifications, offers and referral
+- Support tickets: open, read, reply, close, rate, attachments
+- Billing: invoices and receipts (PDF), credit history, refunds, renewals and auto-renew, merchant charge requests, promo codes
+- Credit recharges with CamerPay (cards, PayPal, Mobile Money) or NotchPay (Mobile Money)
+- Domains: search, prices, registration, transfer, renewal, contacts, DNS, name servers, glue records, forwarding, lock, privacy, transfer codes, orders and invoices, and the legacy domains
+- Email Hosting: plans, purchase and renewal, mailboxes, passwords, storage, aliases, forwarders, DNS, cancellation
+- Shared and Reseller Hosting: plans, purchase, renewal, storage, upgrade and downgrade, credentials, panel access, cancellation
+- Partner and reseller program: orders, VPS pools and their servers and domains; affiliate earnings and payouts
 - LXC VPS inventory, metrics, power, snapshots, credentials, reinstall, terminal tickets and subscription settings
-- Existing KVM VPS inventory, power, credentials, lifecycle and snapshots
+- Existing KVM VPS inventory, power, credentials, lifecycle and snapshots (no new KVM servers are sold)
 
 Supported actions are limited to resources owned by the authenticated account.
+
+### How account operations are served
+
+The operations listed in `src/catalog.rs` are the ones the dashboard itself makes. The API calls the
+same dashboard Edge Function, route or product call, signed for the owner of the key or token
+(`src/delegated.rs`): an HMAC-SHA256 with `KMERHOSTING_GATEWAY_SECRET` over
+`timestamp.requestId.POST./function/route.sha256(body).userId`. No Supabase key is sent with these
+calls. Each function accepts a signed call only for the routes it allows through the API, uses each
+request id once, and records every change as `api.write` in the account's audit log. A scope is
+checked here before any call, and the function applies the same rules as in the dashboard.
+
+Purchases and renewals (`orders:write`) are paid from account credit only. Their `Idempotency-Key`
+also sets the function's own idempotency key, so a retry never buys twice. `POST /v1/billing/recharges`
+accepts the gateways `camerpay`, `paypal`, `notchpay` and `camerpay_momo` and returns the `payUrl`
+where the customer confirms the payment; card payments are not offered.
+
+Not available through the API: account deletion, password, two-step sign-in, sessions, API keys,
+OAuth consent, saved cards, payout destinations and agreement signatures.
 
 ## Charge requests (merchant applications)
 
@@ -46,7 +68,7 @@ curl -X POST https://api.kmerhosting.com/v1/example \
   -H "Idempotency-Key: a-unique-request-id"
 ```
 
-API activity is available with the `account:usage:read` scope at `GET /v1/account/api-usage`; it includes every route, operation ID, statuses and source IPv4 values. Dangerous infrastructure operations require their dedicated scope and an API key restricted to trusted IPv4 addresses. Root-password values and temporary access secrets are accepted or returned only by their specific short-lived operation and are never stored in activity logs. The API does not expose provider credentials, direct purchases, transfers, ownership changes, raw provider proxies, or internal administration tools.
+API activity is available with the `account:usage:read` scope at `GET /v1/account/api-usage`; it includes every route, operation ID, statuses and source IPv4 values. Dangerous infrastructure operations require their dedicated scope and an API key restricted to trusted IPv4 addresses. Root-password values and temporary access secrets are accepted or returned only by their specific short-lived operation and are never stored in activity logs. The API does not expose provider credentials, ownership changes, raw provider proxies, or internal administration tools.
 
 The full contract is available in the [interactive documentation](https://api.kmerhosting.com/docs) and [OpenAPI](https://api.kmerhosting.com/openapi.json).
 

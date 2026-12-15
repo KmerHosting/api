@@ -3,8 +3,9 @@
 //! `openapi.json` holds the document as the TypeScript object literal built it. [`document`] then runs
 //! the same post-processing as the TypeScript module: every authenticated operation (no `security`
 //! override) gets a `429` response, and every operation an `operationId` derived from its method and
-//! path. The result is printed with [`crate::js::stringify`], so it is byte-for-byte the document the
-//! Bun service served (checked against `tests/fixtures/openapi.ts.json`).
+//! path. The result is printed with [`crate::js::stringify`]. The operations the Bun service served are
+//! kept unchanged (checked against `tests/fixtures/openapi.ts.json`); the account operations of the
+//! catalogue are added to them, and the whole document is checked against `tests/fixtures/openapi.json`.
 
 use std::sync::LazyLock;
 
@@ -28,9 +29,23 @@ pub fn operation_id(method: &str, path: &str) -> String {
     id.strip_suffix('_').unwrap_or(id).to_string()
 }
 
-/// The finished OpenAPI document.
+/// The document's description: what the API covers.
+const DESCRIPTION: &str = "KmerHosting API contract. Everything a customer can do in the KmerHosting Dashboard for their own account can be done here: account, support, billing and credit recharges, Domains, Email Hosting, Shared Hosting, LXC, the partner and reseller program and the affiliate program. Purchases and renewals are paid from account credit and need the `orders:write` scope; credit is added with a CamerPay or NotchPay recharge that the customer confirms on the payment page. Account security (password, two-step sign-in, sessions, API keys, account deletion) stays in the Dashboard. Public domain availability search remains unauthenticated on api.kmerhosting.com and is documented here with operation-level servers.";
+
+/// The finished OpenAPI document: the base contract, then the account operations of [`crate::catalog`].
 pub fn document() -> Value {
     let mut doc: Value = serde_json::from_str(BASE).expect("src/openapi.json is valid JSON");
+    doc["info"]["description"] = Value::String(DESCRIPTION.into());
+    if let Some(paths) = doc.get_mut("paths").and_then(Value::as_object_mut) {
+        crate::catalog::openapi_paths(paths);
+    }
+    if let Some(tags) = doc.get_mut("tags").and_then(Value::as_array_mut) {
+        for op in crate::catalog::CATALOG.iter() {
+            if !tags.iter().any(|t| t["name"] == op.tag) {
+                tags.push(json!({ "name": op.tag }));
+            }
+        }
+    }
     if let Some(paths) = doc.get_mut("paths").and_then(Value::as_object_mut) {
         for (path, item) in paths.iter_mut() {
             let Some(item) = item.as_object_mut() else { continue };

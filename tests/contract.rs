@@ -122,11 +122,21 @@ async fn serves_the_interactive_api_documentation_and_openapi_contract() {
 }
 
 #[tokio::test]
-async fn serves_the_openapi_document_byte_for_byte_as_the_typescript_service() {
+async fn serves_the_openapi_document_and_keeps_every_typescript_operation_unchanged() {
     let app = state(config("https://products.example.test", false), store_for(Options::default()));
     let schema = send(&app, "GET", "/openapi.json", &[], None).await;
-    let expected = include_str!("fixtures/openapi.ts.json");
-    assert_eq!(schema.text, expected);
+    // KH_UPDATE_OPENAPI=1 cargo test rewrites the snapshot after a deliberate change.
+    if std::env::var("KH_UPDATE_OPENAPI").is_ok() {
+        std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/openapi.json"), &schema.text).unwrap();
+    }
+    assert_eq!(schema.text, include_str!("fixtures/openapi.json"));
+    let typescript: Value = serde_json::from_str(include_str!("fixtures/openapi.ts.json")).unwrap();
+    for (path, item) in typescript["paths"].as_object().unwrap() {
+        for (method, operation) in item.as_object().unwrap() {
+            assert_eq!(&schema.json["paths"][path][method], operation, "{method} {path} changed");
+        }
+    }
+    assert_eq!(schema.json["components"], typescript["components"]);
     assert_eq!(schema.header("content-type"), Some("application/json; charset=utf-8"));
     assert_eq!(schema.header("cache-control"), Some("no-store"));
     assert_eq!(schema.header("x-request-id").map(str::len), Some(36));
