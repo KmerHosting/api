@@ -30,7 +30,7 @@ cannot turn read-only mode off.
 ## Requirements
 
 - DNS: `api-test.kmerhosting.com` points to this server.
-- Rust stable (1.85 or later). The `kmerapi` user of production (`useradd --system kmerapi` if
+- Rust stable (1.88 or later). The `kmerapi` user of production (`useradd --system kmerapi` if
   this server has none).
 
 ## Build
