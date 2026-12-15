@@ -19,6 +19,9 @@ pub struct Config {
     pub cors_origins: HashSet<String>,
     /// Where customers approve charge requests.
     pub dashboard_url: String,
+    /// KH_API_READ_ONLY=true: a test copy on the production database (DEPLOY-TEST.md). Every
+    /// request that is not a read answers `403 read_only` before authentication.
+    pub read_only: bool,
 }
 
 /// `value.replace(/\/$/, "")`: drops one trailing slash.
@@ -75,6 +78,7 @@ impl Config {
             service_role_key,
             gateway_secret,
             cors_origins: origins.into_iter().collect(),
+            read_only: get("KH_API_READ_ONLY") == Some("true"),
         })
     }
 }
@@ -146,6 +150,8 @@ mod tests {
         assert_eq!(config.lxc_api_url, "https://lxc.kmerhosting.com/api/internal");
         assert_eq!(config.dashboard_url, "https://dash.kmerhosting.com");
         assert_eq!((config.host.as_str(), config.port, config.production), ("127.0.0.1", 8787, true));
+        assert!(!config.read_only);
+        assert!(Config::load(&with(&[("KH_API_READ_ONLY", "true")])).unwrap().read_only);
         let custom = Config::load(&with(&[
             ("LXC_API_URL", "https://lxc.test/x/"),
             ("PORT", "8790"),

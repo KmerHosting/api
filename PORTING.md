@@ -70,6 +70,7 @@ The goal is a drop-in replacement: same HTTP contract, same Supabase calls, same
 3. **Outgoing timeout.** `fetch` had no timeout. Supabase and product calls now give up after 60 seconds (nginx's default proxy timeout, so the client would have seen a 504 anyway); the failure is a logged `500 internal_error`, like any other failed call.
 4. **Logs.** Startup and error lines are the same text, printed through `tracing` (timestamp and level added; no colours when not on a terminal). Unexpected errors are logged as `{"request_id":...,"message":...}` as before.
 5. **Invalid `PORT`.** Bun would have tried `Number(PORT)` and failed to listen; the Rust server stops at start-up with `Invalid PORT: ...`.
+6. **Read-only test copy (added).** `KH_API_READ_ONLY=true` answers every request but `GET`, `HEAD` and `OPTIONS` with `403 read_only`, before authentication. Unset in production; see DEPLOY-TEST.md.
 
 Edge cases that keep JavaScript behaviour on purpose: an unparseable `expires_at` never counts as expired (`Date.parse` gives `NaN`), `allowed_ipv4` entries are compared with `String(entry)`, a body field that is absent is left out of the product body (not sent as `null`), and an upper-case route segment such as `/v1/email/services/{id}/PROVISION` still matches the case-insensitive pattern and is handled exactly as the TypeScript code handled it.
 

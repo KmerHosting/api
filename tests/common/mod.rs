@@ -95,6 +95,7 @@ pub fn config(products: &str, production: bool) -> Config {
         kvm_api_url: format!("{products}/lxc"),
         cors_origins: HashSet::new(),
         dashboard_url: "https://dash.example.test".into(),
+        read_only: false,
     }
 }
 

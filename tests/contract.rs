@@ -851,3 +851,26 @@ async fn looks_up_api_keys_by_hash_and_marks_them_used() {
     assert_eq!(usage.1["operation"], "account.read");
     assert_eq!(usage.1["request_id"], response.json["request_id"]);
 }
+
+#[tokio::test]
+async fn a_read_only_copy_refuses_every_change_before_authentication() {
+    let mut cfg = config("https://products.example.test", true);
+    cfg.read_only = true;
+    let app = state(cfg, store_for(Options::default()));
+    for (method, path) in [
+        ("POST", "/v1/domains/register"),
+        ("PUT", "/v1/anything"),
+        ("PATCH", "/v1/anything"),
+        ("DELETE", "/v1/anything"),
+        ("POST", "/v1/charge-requests"),
+    ] {
+        let answer = send(&app, method, path, &[], Some(r#"{}"#)).await;
+        assert_eq!((answer.status, answer.code()), (403, "read_only"), "{method} {path}");
+    }
+    let health = send(&app, "GET", "/health", &[], None).await;
+    assert_eq!(health.status, 200);
+    let read = send(&app, "GET", "/v1/account", &[], None).await;
+    assert_ne!(read.code(), "read_only");
+    let preflight = send(&app, "OPTIONS", "/v1/anything", &[], None).await;
+    assert_eq!(preflight.status, 204);
+}

@@ -106,6 +106,8 @@ See [PORTING.md](PORTING.md) for the feature-by-feature parity table.
 
 The `deploy/` files keep the TypeScript service's layout: `/opt/api.kmerhosting.com`, user `kmerapi`, `/etc/api.kmerhosting.com.env`, nginx in front on `api.kmerhosting.com` proxying to `127.0.0.1:8790`. The auto-deploy timer pulls `main` every two minutes; the deploy script runs `cargo test` and `cargo build --release`, swaps `bin/kmerhosting-api` and restarts the service. The server needs a Rust toolchain for the `kmerapi` user.
 
+[DEPLOY-TEST.md](DEPLOY-TEST.md) runs a read-only copy on `api-test.kmerhosting.com` (`KH_API_READ_ONLY=true`).
+
 ## Documentation
 
 - [Interactive documentation](https://api.kmerhosting.com/docs)

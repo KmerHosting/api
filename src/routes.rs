@@ -925,6 +925,13 @@ async fn route(state: &AppState, request: &ApiRequest, id: &str) -> Result<Respo
         *response.headers_mut() = cors_headers(request, &state.config.cors_origins);
         return Ok(response);
     }
+    if state.config.read_only && !matches!(method, "GET" | "HEAD") {
+        return Err(Error::Api(ApiError::new(
+            403,
+            "read_only",
+            "This is a read-only test copy of the KmerHosting API: changes are turned off.",
+        )));
+    }
     if path == "/health" && get {
         return Ok(json_response(
             state,

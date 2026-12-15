@@ -1,0 +1,24 @@
+# Read-only test copy of the public API (api-test.kmerhosting.com). See DEPLOY-TEST.md.
+# Separate unit, port, binary and settings: it never touches api.kmerhosting.com.service.
+[Unit]
+Description=KmerHosting public API, read-only test copy (api-test.kmerhosting.com)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kmerapi
+Group=kmerapi
+EnvironmentFile=/etc/kmerhosting-test/api.env
+# Set on the command line because EnvironmentFile wins over Environment=: read-only mode, the
+# address and the port stay as they are whatever api.env says.
+ExecStart=/usr/bin/env KH_API_READ_ONLY=true HOST=127.0.0.1 PORT=18790 /opt/kmerhosting-test/bin/kmerhosting-api
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
