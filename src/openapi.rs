@@ -1,0 +1,76 @@
+//! The OpenAPI 3.1 contract served at `/openapi.json`: the port of `src/openapi.ts`.
+//!
+//! `openapi.json` holds the document as the TypeScript object literal built it. [`document`] then runs
+//! the same post-processing as the TypeScript module: every authenticated operation (no `security`
+//! override) gets a `429` response, and every operation an `operationId` derived from its method and
+//! path. The result is printed with [`crate::js::stringify`], so it is byte-for-byte the document the
+//! Bun service served (checked against `tests/fixtures/openapi.ts.json`).
+
+use std::sync::LazyLock;
+
+use regex::Regex;
+use serde_json::{Value, json};
+
+use crate::js;
+
+const BASE: &str = include_str!("openapi.json");
+const HTTP_METHODS: [&str; 5] = ["get", "post", "put", "patch", "delete"];
+
+static BRACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[{}]").expect("regex"));
+static NON_ALNUM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[^A-Za-z0-9]+").expect("regex"));
+
+/// `${method}_${path}` with braces removed, other non-alphanumeric runs turned into `_`, and one
+/// leading or trailing `_` removed.
+pub fn operation_id(method: &str, path: &str) -> String {
+    let joined = format!("{method}_{path}");
+    let id = NON_ALNUM.replace_all(&BRACES.replace_all(&joined, ""), "_").into_owned();
+    let id = id.strip_prefix('_').unwrap_or(&id);
+    id.strip_suffix('_').unwrap_or(id).to_string()
+}
+
+/// The finished OpenAPI document.
+pub fn document() -> Value {
+    let mut doc: Value = serde_json::from_str(BASE).expect("src/openapi.json is valid JSON");
+    if let Some(paths) = doc.get_mut("paths").and_then(Value::as_object_mut) {
+        for (path, item) in paths.iter_mut() {
+            let Some(item) = item.as_object_mut() else { continue };
+            for (method, operation) in item.iter_mut() {
+                if !HTTP_METHODS.contains(&method.as_str()) {
+                    continue;
+                }
+                let Some(op) = operation.as_object_mut() else { continue };
+                // Every authenticated operation can be rate limited per credential.
+                if !op.contains_key("security")
+                    && let Some(responses) = op.get_mut("responses").and_then(Value::as_object_mut)
+                {
+                    responses.insert("429".into(), json!({ "$ref": "#/components/responses/RateLimited" }));
+                }
+                op.insert("operationId".into(), Value::String(operation_id(method, path)));
+            }
+        }
+    }
+    doc
+}
+
+/// The served bytes of `/openapi.json` (`JSON.stringify(openapi)`).
+pub fn served() -> String {
+    js::stringify(&document())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn derives_operation_ids_like_the_typescript_loop() {
+        assert_eq!(
+            operation_id("get", "/v1/kvm/instances/{serviceId}/snapshots/{snapshotId}"),
+            "get_v1_kvm_instances_serviceId_snapshots_snapshotId"
+        );
+        assert_eq!(
+            operation_id("post", "/api/domain/domain-search-fast"),
+            "post_api_domain_domain_search_fast"
+        );
+        assert_eq!(operation_id("get", "/health"), "get_health");
+    }
+}
