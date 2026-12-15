@@ -16,15 +16,14 @@
 [![API v1](https://img.shields.io/badge/API-v1-161616.svg)](https://api.kmerhosting.com/docs)
 [![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1-85ea2d.svg)](https://api.kmerhosting.com/openapi.json)
 
-[Documentation](https://api.kmerhosting.com/docs) · [OpenAPI](https://api.kmerhosting.com/openapi.json) · [Development](docs/DEVELOPMENT.md) · [Porting notes](PORTING.md) · [Test deployment](DEPLOY-TEST.md)
+[Documentation](https://api.kmerhosting.com/docs) · [OpenAPI](https://api.kmerhosting.com/openapi.json) · [Development](docs/DEVELOPMENT.md) · [Production](DEPLOY-PROD.md)
 
 </div>
 
 ---
 
 Account, services, domains and DNS, email and shared hosting, LXC and KVM servers: every action
-limited to the resources of the authenticated account. Same contract as the TypeScript
-service, byte for byte, on the same Supabase backend.
+limited to the resources of the authenticated account, on the KmerHosting Supabase backend.
 
 ## Quick start
 
@@ -47,12 +46,11 @@ set -a; . ./.env; set +a
 cargo run --release         # http://127.0.0.1:8787, docs at /docs
 ```
 
-## Deploy
+## Production
 
-`deploy/` holds the systemd unit, the auto-deploy timer and the nginx site of
-`api.kmerhosting.com`. [DEPLOY-TEST.md](DEPLOY-TEST.md) runs a read-only copy on
-`api-test.kmerhosting.com`.
-[DEPLOY-PROD.md](DEPLOY-PROD.md) is the step-by-step switch of production to this version, with rollback.
+Serves [api.kmerhosting.com](https://api.kmerhosting.com/docs). `deploy/` holds the systemd
+unit, the nginx site and the release deploy script. [DEPLOY-PROD.md](DEPLOY-PROD.md) covers
+deployment, health checks, rollback and updates from GitHub releases.
 
 ## License
 
