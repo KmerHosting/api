@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 publish = false
+license = "AGPL-3.0-only"
 description = "Public, versioned API gateway for KmerHosting (Rust port of KmerHosting/api)."
 repository = "https://github.com/KmerHosting/api-rust"
 

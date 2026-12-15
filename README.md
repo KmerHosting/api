@@ -10,7 +10,7 @@
 **Manage your KmerHosting services from your own servers. The public API, in Rust.**
 
 [![CI](https://github.com/KmerHosting/api-rust/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KmerHosting/api-rust/actions/workflows/ci.yml)
-[![License: proprietary](https://img.shields.io/badge/license-proprietary-lightgrey.svg)](#license)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange.svg?logo=rust)](https://www.rust-lang.org)
 [![Ubuntu 24.04](https://img.shields.io/badge/CI-Ubuntu%2024.04-e95420.svg?logo=ubuntu&logoColor=white)](.github/workflows/ci.yml)
 [![API v1](https://img.shields.io/badge/API-v1-161616.svg)](https://api.kmerhosting.com/docs)
@@ -55,5 +55,5 @@ cargo run --release         # http://127.0.0.1:8787, docs at /docs
 
 ## License
 
-Proprietary. KmerHosting API access is subject to KmerHosting terms. The bundled RapiDoc files
-keep their MIT license (`assets/rapidoc/LICENSE`).
+[GNU Affero General Public License v3.0](LICENSE). Use of the hosted KmerHosting API is subject to
+KmerHosting terms. The bundled RapiDoc files keep their MIT license (`assets/rapidoc/LICENSE`).
