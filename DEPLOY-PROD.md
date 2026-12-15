@@ -4,7 +4,7 @@ The Rust gateway is a drop-in replacement for the Bun one: same routes and JSON,
 file, user and port. It starts on port 28790 next to the running gateway, nginx switches only after
 the health checks pass, and the Bun gateway keeps running so one nginx reload rolls back.
 
-Supabase is not changed (no migration: they stay in `KmerHosting/api`). Run everything as root.
+Supabase is not changed (its migrations, in `api/migrations` of the private KmerHosting/kmerhosting-supabase, are already applied). Run everything as root.
 
 ## What changes
 

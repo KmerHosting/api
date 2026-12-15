@@ -2,7 +2,7 @@
 
 Source: KmerHosting/api at `dc958c1` ("feat: charge requests for merchant applications"). Target: this repository.
 
-The goal is a drop-in replacement: same HTTP contract, same Supabase calls, same environment, same deploy layout. Supabase stays the backend. **The Supabase migrations (`supabase/migrations`) were not copied: they remain owned by KmerHosting/api and the Supabase project.** Nothing in this port writes schema.
+The goal is a drop-in replacement: same HTTP contract, same Supabase calls, same environment, same deploy layout. Supabase stays the backend. The four reference migrations are in `api/migrations` of the private KmerHosting/kmerhosting-supabase; they are already applied to the production database. Nothing in this port writes schema.
 
 ## How the port keeps the wire format identical
 
@@ -61,7 +61,7 @@ The goal is a drop-in replacement: same HTTP contract, same Supabase calls, same
 | `deploy/*-auto-deploy.{service,timer}`, `deploy/nginx/api.kmerhosting.com.conf` | same files | copied unchanged (same paths, port 8790, domain) |
 | `.github/workflows/ci.yml` (typecheck, bun test) | `.github/workflows/ci.yml` | ported and extended (fmt, clippy, tests, release build, local smoke of the binary, RapiDoc asset check, cargo audit, ShellCheck, Docker build) |
 | `.github/workflows/smoke.yml` + `smoke.sh` + `smoke-checks.txt` | same files | ported; on demand only until this service is deployed (see the workflow header). The same script also runs in CI against the local binary with `.github/local-checks.txt` |
-| `supabase/migrations/*` | none | stays in KmerHosting/api by design |
+| `supabase/migrations/*` | none | in `api/migrations` of KmerHosting/kmerhosting-supabase, already applied |
 
 ## Intentional differences (please review)
 

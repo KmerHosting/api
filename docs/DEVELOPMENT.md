@@ -108,7 +108,7 @@ The `deploy/` files keep the TypeScript service's layout: `/opt/api.kmerhosting.
 - [Interactive documentation](https://api.kmerhosting.com/docs)
 - [OpenAPI specification](https://api.kmerhosting.com/openapi.json)
 - [SDKs](https://github.com/KmerHosting/sdk)
-- [Issues](https://github.com/KmerHosting/api/issues)
+- [Issues](https://github.com/KmerHosting/api-rust/issues)
 
 
 ## Public domain availability search
