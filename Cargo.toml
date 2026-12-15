@@ -1,0 +1,40 @@
+[package]
+name = "kmerhosting-api"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+description = "Public, versioned API gateway for KmerHosting (Rust port of KmerHosting/api)."
+repository = "https://github.com/KmerHosting/api-rust"
+
+[lib]
+name = "kmerhosting_api"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kmerhosting-api"
+path = "src/main.rs"
+
+[dependencies]
+async-trait = "0.1.92"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"] }
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
+hmac = "0.13.0"
+percent-encoding = "2.3.2"
+regex = "1.13.2"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+sha2 = "0.11.3"
+tokio = { version = "1.54.2", features = ["full"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["fmt", "env-filter"] }
+url = "2.5.9"
+uuid = { version = "1.29.3", features = ["v4"] }
+
+[dev-dependencies]
+tower = { version = "0.5.3", features = ["util"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
