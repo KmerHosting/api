@@ -8,6 +8,10 @@ GET http://127.0.0.1:8787/docs/rapidoc-min.js 200 rapi-doc
 GET http://127.0.0.1:8787/v1/account 401 "invalid_token"
 GET http://127.0.0.1:8787/v1/services 401 "invalid_token"
 POST http://127.0.0.1:8787/v1/charge-requests 401 "invalid_token"
+GET http://127.0.0.1:8787/v1/account/summary 401 "invalid_token"
+GET http://127.0.0.1:8787/v1/support/tickets 401 "invalid_token"
+POST http://127.0.0.1:8787/v1/billing/recharges 401 "invalid_token"
+POST http://127.0.0.1:8787/v1/hosting/services 401 "invalid_token"
 GET http://127.0.0.1:8787/v1/vps/anything 410 "vps_resource_retired"
 GET http://127.0.0.1:8787/nothing-here 404 "not_found"
 OPTIONS http://127.0.0.1:8787/v1/services 204

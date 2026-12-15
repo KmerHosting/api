@@ -3,10 +3,13 @@
 //! The port of the Bun service in KmerHosting/api: the same paths, methods, JSON bodies, status codes,
 //! headers and OpenAPI document. Supabase stays the backend: API keys, OAuth tokens, rate limits,
 //! idempotency and usage records live in Postgres and are reached over PostgREST with the
-//! service-role key; product operations are forwarded, signed, to the product services.
+//! service-role key; product operations are forwarded, signed, to the product services, and account
+//! operations go, signed for the credential's owner, to the dashboard functions ([`catalog`]).
 
+pub mod catalog;
 pub mod charges;
 pub mod config;
+pub mod delegated;
 pub mod error;
 pub mod gateway;
 pub mod js;

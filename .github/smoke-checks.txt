@@ -4,3 +4,5 @@ GET https://api.kmerhosting.com/openapi.json 200 "openapi"
 # Account routes refuse anonymous calls
 GET https://api.kmerhosting.com/v1/account 401
 GET https://api.kmerhosting.com/v1/services 401
+# Routes of the full account API (served since v0.3.0)
+GET https://api.kmerhosting.com/v1/lxc/instances/00000000-0000-0000-0000-000000000000/ssh-keys 401
