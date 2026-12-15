@@ -52,6 +52,7 @@ cargo run --release         # http://127.0.0.1:8787, docs at /docs
 `deploy/` holds the systemd unit, the auto-deploy timer and the nginx site of
 `api.kmerhosting.com`. [DEPLOY-TEST.md](DEPLOY-TEST.md) runs a read-only copy on
 `api-test.kmerhosting.com`.
+[DEPLOY-PROD.md](DEPLOY-PROD.md) is the step-by-step switch of production to this version, with rollback.
 
 ## License
 
