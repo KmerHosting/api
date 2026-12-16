@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/KmerHosting/api-rust/compare/v0.3.0...v0.4.0) (2026-12-16)
+
+
+### Features
+
+* **billing:** pending orders and failed recharges ([#5](https://github.com/KmerHosting/api-rust/issues/5)) ([bdc2efb](https://github.com/KmerHosting/api-rust/commit/bdc2efbe8a761b74e18b9e5c7fdddc1a507bb1c3))
+
 ## [0.3.0](https://github.com/KmerHosting/api-rust/compare/v0.2.0...v0.3.0) (2026-12-15)
 
 
