@@ -38,6 +38,7 @@ curl https://api.kmerhosting.com/v1/services \
 - **Writes** need an `Idempotency-Key` header.
 - **Purchases and renewals** are paid from account credit, with the `orders:write` scope.
 - **Recharges** start a CamerPay or NotchPay payment; the customer confirms it on the payment page.
+- **Pending orders and failed recharges:** list orders with their payment link, pay one from credit, retry or abandon a failed recharge.
 - **Dangerous operations** need their own scope and a key locked to trusted IPv4 addresses.
 - **Charge requests** let merchant applications ask a customer to pay from their credit.
 - **Keys stay on your server**, never in browser code, apps or logs.

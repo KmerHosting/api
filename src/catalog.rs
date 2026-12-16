@@ -486,7 +486,47 @@ pub static CATALOG: LazyLock<Vec<Op>> = LazyLock::new(|| {
             ("continueUrl", "string"),
             ("paymentCountry", "string"),
             ("paymentCurrency", "string"),
+            ("retryOf", "array"),
         ]),
+        Op::new(
+            "GET",
+            "/v1/billing/recharges",
+            "billing.recharges.list",
+            "billing:read",
+            Function("dashboard-camerpay", "/list"),
+        )
+        .doc(BILLING, "List credit recharges, with the failed ones that can be retried"),
+        Op::new(
+            "POST",
+            "/v1/billing/recharges/abandon",
+            "billing.recharges.abandon",
+            "billing:write",
+            Function("dashboard-camerpay", "/abandon"),
+        )
+        .write()
+        .doc(
+            BILLING,
+            "Mark failed recharges as abandoned, so they are no longer offered for retry",
+        )
+        .fields(&[("*topupIds", "array")]),
+        Op::new(
+            "GET",
+            "/v1/billing/orders",
+            "billing.orders.list",
+            "billing:read",
+            Function("dashboard-orders", "/list"),
+        )
+        .doc(BILLING, "List orders: pending orders with their payment link, and past purchases"),
+        Op::new(
+            "POST",
+            "/v1/billing/orders/pay",
+            "billing.orders.pay",
+            "orders:write",
+            Function("dashboard-orders", "/pay-with-credit"),
+        )
+        .write()
+        .doc(BILLING, "Pay a pending order from account credit")
+        .fields(&[("*token", "string")]),
         Op::new(
             "GET",
             "/v1/billing/recharges/{invoiceId}",
@@ -2215,6 +2255,47 @@ mod tests {
         assert_eq!(call.body["requestKey"], "k");
         let (status, params) = find("GET", "/v1/billing/recharges/KH-CARD-1").unwrap();
         assert!(prepare(status, Map::new(), &params, None).is_err());
+    }
+
+    #[test]
+    fn reaches_pending_orders_and_failed_recharges() {
+        let (op, params) = find("GET", "/v1/billing/orders").unwrap();
+        assert_eq!((op.operation, op.scope, op.write), ("billing.orders.list", "billing:read", false));
+        let call = function(prepare(op, Map::new(), &params, None).unwrap());
+        assert_eq!((call.function, call.route.as_str()), ("dashboard-orders", "/list"));
+
+        let (op, params) = find("POST", "/v1/billing/orders/pay").unwrap();
+        assert_eq!((op.operation, op.scope, op.write), ("billing.orders.pay", "orders:write", true));
+        let body = json!({ "token": "tok" }).as_object().unwrap().clone();
+        let call = function(prepare(op, body, &params, None).unwrap());
+        assert_eq!((call.function, call.route.as_str()), ("dashboard-orders", "/pay-with-credit"));
+        assert_eq!(call.body, json!({ "token": "tok" }));
+
+        let (op, params) = find("GET", "/v1/billing/recharges").unwrap();
+        assert_eq!(op.operation, "billing.recharges.list");
+        let call = function(prepare(op, Map::new(), &params, None).unwrap());
+        assert_eq!((call.function, call.route.as_str()), ("dashboard-camerpay", "/list"));
+
+        let (op, params) = find("POST", "/v1/billing/recharges/abandon").unwrap();
+        assert_eq!(
+            (op.operation, op.scope, op.write),
+            ("billing.recharges.abandon", "billing:write", true)
+        );
+        let ids = json!({ "topupIds": ["11111111-1111-4111-8111-111111111111"] })
+            .as_object()
+            .unwrap()
+            .clone();
+        let call = function(prepare(op, ids, &params, None).unwrap());
+        assert_eq!(call.route, "/abandon");
+
+        // A retry is a new recharge that names the failed ones it settles.
+        let (op, params) = find("POST", "/v1/billing/recharges").unwrap();
+        let body = json!({ "amountUsd": 5, "gateway": "camerpay", "retryOf": ["11111111-1111-4111-8111-111111111111"] });
+        let call = function(prepare(op, body.as_object().unwrap().clone(), &params, Some("k".into())).unwrap());
+        assert_eq!(call.body["retryOf"], json!(["11111111-1111-4111-8111-111111111111"]));
+        // The status route still wins for an invoice id.
+        let (op, _) = find("GET", "/v1/billing/recharges/KH-1").unwrap();
+        assert_eq!(op.operation, "billing.recharges.status");
     }
 
     fn function(call: Call) -> FunctionCall {
