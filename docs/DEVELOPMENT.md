@@ -130,7 +130,7 @@ Production runs the static build attached to each GitHub release; the server has
 - [Interactive documentation](https://api.kmerhosting.com/docs)
 - [OpenAPI specification](https://api.kmerhosting.com/openapi.json)
 - [SDKs](https://github.com/KmerHosting/sdk)
-- [Issues](https://github.com/KmerHosting/api-rust/issues)
+- [Issues](https://github.com/KmerHosting/api/issues)
 
 
 ## Public domain availability search

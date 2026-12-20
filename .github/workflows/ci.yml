@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: api-rust-ci-${{ github.ref }}
+  group: api-ci-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:

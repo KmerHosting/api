@@ -36,7 +36,7 @@ cannot turn read-only mode off.
 ## Build
 
 ```sh
-git clone https://github.com/KmerHosting/api-rust /opt/kmerhosting-test/api-rust
+git clone https://github.com/KmerHosting/api /opt/kmerhosting-test/api-rust
 cd /opt/kmerhosting-test/api-rust
 cargo build --release --locked
 install -D -m 0755 target/release/kmerhosting-api /opt/kmerhosting-test/bin/kmerhosting-api
