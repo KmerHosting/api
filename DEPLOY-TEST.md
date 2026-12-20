@@ -16,7 +16,7 @@ and every request that would change something answers `403 read_only` before aut
 
 | What | Where |
 | --- | --- |
-| Checkout | `/opt/kmerhosting-test/api-rust` |
+| Checkout | `/opt/kmerhosting-test/api` |
 | Binary | `/opt/kmerhosting-test/bin/kmerhosting-api` |
 | Settings | `/etc/kmerhosting-test/api.env` (mode 640, owner `root:kmerapi`) |
 | Unit | `kmerhosting-api-test.service` ([deploy/test/](deploy/test/kmerhosting-api-test.service)) |
@@ -36,8 +36,8 @@ cannot turn read-only mode off.
 ## Build
 
 ```sh
-git clone https://github.com/KmerHosting/api /opt/kmerhosting-test/api-rust
-cd /opt/kmerhosting-test/api-rust
+git clone https://github.com/KmerHosting/api /opt/kmerhosting-test/api
+cd /opt/kmerhosting-test/api
 cargo build --release --locked
 install -D -m 0755 target/release/kmerhosting-api /opt/kmerhosting-test/bin/kmerhosting-api
 ```
@@ -80,7 +80,7 @@ Stop and remove the unit if the POST does not answer `read_only`.
 ## Update
 
 ```sh
-cd /opt/kmerhosting-test/api-rust && git pull --ff-only
+cd /opt/kmerhosting-test/api && git pull --ff-only
 # then the Build section again, and:
 systemctl restart kmerhosting-api-test
 ```

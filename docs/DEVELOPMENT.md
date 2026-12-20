@@ -121,7 +121,7 @@ See [PORTING.md](../PORTING.md) for the feature-by-feature parity table.
 
 ## Deployment
 
-Production runs the static build attached to each GitHub release; the server has no compiler. [DEPLOY-PROD.md](../DEPLOY-PROD.md) gives the layout that runs today (`api.kmerhosting.com-rust.service` on `127.0.0.1:28790`, user `kmerapi`, `/etc/api.kmerhosting.com.env`), which `deploy/api.kmerhosting.com.release.env` targets, and how a release is installed and rolled back. The auto-deploy timer and script in `deploy/` build `main` on the server: they belong to the Bun layout and are not enabled in production.
+Production runs the static build attached to each GitHub release; the server has no compiler. [DEPLOY-PROD.md](../DEPLOY-PROD.md) gives the layout that runs today (`api.kmerhosting.com.service` on `127.0.0.1:28790`, user `kmerapi`, `/etc/api.kmerhosting.com.env`), which `deploy/api.kmerhosting.com.release.env` targets, and how a release is installed and rolled back. The auto-deploy timer and script in `deploy/` build `main` on the server: they belong to the Bun layout and are not enabled in production.
 
 [DEPLOY-TEST.md](../DEPLOY-TEST.md) runs a read-only copy on `api-test.kmerhosting.com` (`KH_API_READ_ONLY=true`).
 
