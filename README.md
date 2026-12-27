@@ -22,10 +22,10 @@
 
 ---
 
-Everything a customer can do in the KmerHosting Dashboard for their own account: profile,
-notifications, support tickets, billing documents, credit recharges, Domains and DNS, Email Hosting,
-Shared and Reseller Hosting, LXC and existing KVM servers, the partner and reseller program and the
-affiliate program. Every action is limited to the resources of the authenticated account.
+Manage the services you already have from code: Domains and DNS, Email Hosting, Shared and Reseller
+Hosting, LXC and existing KVM servers, billing documents and credit recharges, support tickets and
+notifications. Every action is limited to the resources of the authenticated account. Some actions
+stay in the Dashboard on purpose (see [Limits](#limits)).
 
 ## Quick start
 
@@ -42,6 +42,37 @@ curl https://api.kmerhosting.com/v1/services \
 - **Dangerous operations** need their own scope and a key locked to trusted IPv4 addresses.
 - **Charge requests** let merchant applications ask a customer to pay from their credit.
 - **Keys stay on your server**, never in browser code, apps or logs.
+
+## Limits
+
+The API is for managing your own services, not for automating sign-ups or promotions. Requests are
+rate limited per key or token, and some operations are also capped per account, for all its keys and
+tokens together:
+
+| Operations | Cap |
+| --- | --- |
+| New services: domain registrations and transfers, included domains, Email Hosting, Shared and Reseller Hosting, reseller orders and pool VPS | 10 per day |
+| Paid changes: renewals, extra storage, upgrades and downgrades, paying a pending order | 50 per day |
+| Credit recharges | 5 per hour |
+| Support tickets / replies | 3 / 30 per day |
+| Emails sent by KmerHosting (contact verification, DNS help) | 3 per day |
+| Mailboxes, aliases and forwarders | 20 per hour |
+| Domain contacts | 10 per day |
+| DNS records, glue records and name servers | 300 per hour |
+| Reinstalls (LXC, reseller pool VPS) | 10 per day |
+| Password and credential resets | 10 per day |
+| Promo code checks | 10 per hour |
+| Account data export | 1 per day |
+| Merchant charge requests | 100 per day |
+
+A capped request answers `429 operation_quota_exceeded` with a `Retry-After` header. Like any
+answer to a write, it is kept for its `Idempotency-Key`: retry later with a new key.
+
+These stay in the Dashboard: account security (password, two-step sign-in, sessions, API keys,
+account deletion), free plans and the Free VPS, refund requests, payouts, referral codes, partner
+activation and agreements, and support ratings. Free hosting can be read, upgraded, cancelled or kept
+through the API; everything else about it (panel access, credentials, renewal, storage) is done in the
+Dashboard.
 
 ## Run it
 

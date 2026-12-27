@@ -12,6 +12,11 @@ GET http://127.0.0.1:8787/v1/account/summary 401 "invalid_token"
 GET http://127.0.0.1:8787/v1/support/tickets 401 "invalid_token"
 POST http://127.0.0.1:8787/v1/billing/recharges 401 "invalid_token"
 POST http://127.0.0.1:8787/v1/hosting/services 401 "invalid_token"
+GET http://127.0.0.1:8787/v1/lxc/usage 401 "invalid_token"
+# Operations kept in the Dashboard are not routes
+POST http://127.0.0.1:8787/v1/referral/attach 404 "not_found"
+POST http://127.0.0.1:8787/v1/billing/refunds 404 "not_found"
+POST http://127.0.0.1:8787/v1/affiliate/payouts 404 "not_found"
 GET http://127.0.0.1:8787/v1/vps/anything 410 "vps_resource_retired"
 GET http://127.0.0.1:8787/nothing-here 404 "not_found"
 OPTIONS http://127.0.0.1:8787/v1/services 204

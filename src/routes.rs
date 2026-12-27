@@ -23,6 +23,7 @@ use crate::config::Config;
 use crate::delegated::{FunctionCall, FunctionResponse, call_function};
 use crate::error::{ApiError, Error, Result};
 use crate::gateway::{GatewayCall, Product, ProductResponse, call_product, product_error};
+use crate::guard;
 use crate::js;
 use crate::openapi;
 use crate::security::{
@@ -799,6 +800,7 @@ async fn read_route(state: &AppState, request: &ApiRequest, id: &str, scope: &st
     let principal = authenticate(db, request).await?;
     let result = async {
         check_access(&principal, scope, request)?;
+        guard::check_read(db, principal.user_value(), operation, scope).await?;
         perform_read(state, &principal, id, read).await
     }
     .await;
@@ -917,7 +919,13 @@ async fn write_route(
         }
         _ => {}
     }
-    let (status, response_body) = match perform_work(state, &principal, id, &key, &body, work).await {
+    // Free plans, free hosting and per-account quotas: after the claim, so a replay is not counted
+    // again, and answered and kept like any other failure of the operation.
+    let outcome = match guard::check_write(db, principal.user_value(), operation, scope, path, &body).await {
+        Ok(()) => perform_work(state, &principal, id, &key, &body, work).await,
+        Err(error) => Err(error),
+    };
+    let (status, response_body, headers) = match outcome {
         Ok((data, upstream_status)) => {
             let status = if upstream_status == 201 || upstream_status == 202 {
                 upstream_status
@@ -926,7 +934,7 @@ async fn write_route(
             };
             let kind = if status == 202 { "operation" } else { "mutation" };
             let _ = record_usage(db, &principal, id, operation, "succeeded", request, kind, status).await;
-            (status, json!({ "data": data, "request_id": id }))
+            (status, json!({ "data": data, "request_id": id }), Vec::new())
         }
         Err(error) => {
             let api_error = match error {
@@ -934,7 +942,7 @@ async fn write_route(
                 _ => ApiError::new(500, "internal_error", "An unexpected error occurred."),
             };
             let _ = record_usage(db, &principal, id, operation, "rejected", request, "mutation", api_error.status).await;
-            (api_error.status, api_error_body(&api_error, id))
+            (api_error.status, api_error_body(&api_error, id), api_error.headers)
         }
     };
     match principal.kind {
@@ -959,7 +967,7 @@ async fn write_route(
             db.rpc("complete_dashboard_oauth_idempotency_key", args).await?;
         }
     }
-    Ok(json_response(state, request, Some(&response_body), status, id, &[]))
+    Ok(json_response(state, request, Some(&response_body), status, id, &headers))
 }
 
 enum Merchant {
@@ -984,6 +992,7 @@ async fn merchant_route(state: &AppState, request: &ApiRequest, id: &str, operat
             Merchant::Create => {
                 let key = idempotency_key(request)?;
                 let (_, body) = json_body(request)?;
+                guard::consume(db, principal.user_value(), guard::CHARGE_REQUESTS).await?;
                 create_charge_request(db, &state.config.dashboard_url, &key_id, &key, &body).await
             }
             Merchant::Read(charge_id) => Ok((

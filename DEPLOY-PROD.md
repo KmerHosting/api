@@ -7,7 +7,8 @@
 The public API gateway runs as one static binary under systemd; nginx keeps TLS and proxies
 `api.kmerhosting.com` to it. The Bun gateway it replaced (switch of 2026-12-15) has been removed.
 Supabase is not changed by an update (the API migrations are in `api/migrations` of the private
-KmerHosting/kmerhosting-supabase). Run everything as root.
+KmerHosting/kmerhosting-supabase; see [Database migration before this version](#database-migration-before-this-version)).
+Run everything as root.
 
 ## Production layout
 
@@ -30,6 +31,20 @@ answer 403; only the test copy uses it):
 
 ```sh
 grep -c '^KH_API_READ_ONLY' /etc/api.kmerhosting.com.env    # 0
+```
+
+## Database migration before this version
+
+The per-account operation quotas call the Supabase function `consume_api_operation_quota`
+(`p_user_id`, `p_bucket`, `p_limit`, `p_window_seconds`, returns `true` when the operation is
+allowed). Apply the migration that creates it, from `api/migrations` of the private
+KmerHosting/kmerhosting-supabase, **before** installing the release that brings the quotas. Without
+it every capped operation (purchases, renewals, recharges, support tickets, DNS changes, password
+resets and the others listed in the README) fails with `500 internal_error`. Check it first in the
+Supabase SQL editor (one row expected):
+
+```sql
+select pg_get_function_identity_arguments(oid) from pg_proc where proname = 'consume_api_operation_quota';
 ```
 
 ## Update from a GitHub release

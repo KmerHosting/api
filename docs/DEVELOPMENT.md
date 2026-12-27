@@ -23,15 +23,15 @@ Keep API keys on your server. Never use them in browser code, mobile apps, repos
 
 ## Available resources
 
-- Account: summary, analysis, activity, profile, data export, notifications, offers and referral
-- Support tickets: open, read, reply, close, rate, attachments
-- Billing: invoices and receipts (PDF), credit history, refunds, renewals and auto-renew, merchant charge requests, promo codes
+- Account: summary, analysis, activity, profile, data export, notifications, offers and the referral code (read only)
+- Support tickets: open, read, reply, close, attachments
+- Billing: invoices and receipts (PDF), credit history, refund requests (read only), renewals and auto-renew, merchant charge requests, promo codes
 - Credit recharges with CamerPay (cards, PayPal, Mobile Money) or NotchPay (Mobile Money)
 - Domains: search, prices, registration, transfer, renewal, contacts, DNS, name servers, glue records, forwarding, lock, privacy, transfer codes, orders and invoices, and the legacy domains
 - Email Hosting: plans, purchase and renewal, mailboxes, passwords, storage, aliases, forwarders, DNS, cancellation
-- Shared and Reseller Hosting: plans, purchase, renewal, storage, upgrade and downgrade, credentials, panel access, cancellation
-- Partner and reseller program: orders, VPS pools and their servers and domains; affiliate earnings and payouts
-- LXC VPS inventory, metrics, power, snapshots, credentials, reinstall, terminal tickets and subscription settings; web domains and free subdomains, SSH keys, plan upgrades and extra storage (upgrades and storage are paid from credit with `orders:write`)
+- Shared and Reseller Hosting: paid plans, purchase for a domain you own, renewal, storage, upgrade and downgrade, credentials, panel access, cancellation (free hosting is read-only here, except upgrade and cancellation)
+- Partner and reseller program: partner status and agreements (read only), orders, VPS pools and their servers and domains; affiliate earnings and payouts (read only)
+- LXC VPS inventory, metrics, last saved usage, power, snapshots, credentials, reinstall, terminal tickets and subscription settings; web domains you own, SSH keys, plan upgrades and extra storage (upgrades and storage are paid from credit with `orders:write`)
 - Existing KVM VPS inventory, power, credentials, lifecycle and snapshots (no new KVM servers are sold)
 
 Supported actions are limited to resources owned by the authenticated account.
@@ -51,8 +51,25 @@ also sets the function's own idempotency key, so a retry never buys twice. `POST
 accepts the gateways `camerpay`, `paypal`, `notchpay` and `camerpay_momo` and returns the `payUrl`
 where the customer confirms the payment; card payments are not offered.
 
-Not available through the API: account deletion, password, two-step sign-in, sessions, API keys,
-OAuth consent, saved cards, payout destinations and agreement signatures.
+Not available through the API, on purpose: account deletion, password, two-step sign-in, sessions,
+API keys, OAuth consent, saved cards, payout destinations and payout requests, agreement signatures
+and partner activation, referral codes, refund requests, support ratings, free plans and the Free VPS.
+
+### Anti-abuse checks
+
+`src/guard.rs` runs before a write reaches a product or a function, after the idempotency claim (a
+replay is not counted again); a refusal is recorded and kept for the `Idempotency-Key` like any other
+failure:
+
+- a purchase (`orders:write`) that names a free plan (`planCode`, `plan`, `plan_code` or `targetPlan`
+  starting with `free`) or sets `freeGrant` answers `403 free_plan_dashboard_only`;
+- a write on a free Shared Hosting service (`current_plan_code` `free-da` or `free-cpanel` in
+  `dashboard_shared_hosting_services`), other than upgrade, cancel and keep, answers
+  `403 free_plan_dashboard_only` (opening the panel would reactivate inactive free hosting);
+- capped operations call the Supabase function `consume_api_operation_quota` with the account, a
+  bucket, a limit and a window, and answer `429 operation_quota_exceeded` with `Retry-After` unless it
+  returns `true`. The buckets and limits are in `guard::QUOTAS` and in the README. Promo code checks,
+  the data export and merchant charge requests are capped too.
 
 ## Charge requests (merchant applications)
 
@@ -110,11 +127,13 @@ docker run --env-file .env -e HOST=0.0.0.0 -p 8787:8787 kmerhosting-api
 | `src/store.rs` | Supabase PostgREST client with the service-role key (`src/supabase.ts`) |
 | `src/gateway.rs` | Signed calls to the product services (`src/gateway.ts`) |
 | `src/charges.rs` | Merchant charge requests (`src/charges.ts`) |
+| `src/catalog.rs`, `src/delegated.rs` | Account operations, signed calls to the dashboard functions |
+| `src/guard.rs` | Free plans and free hosting refused, per-account operation quotas |
 | `src/openapi.rs`, `src/openapi.json` | The OpenAPI 3.1 document (`src/openapi.ts`) |
 | `src/config.rs` | Settings from the environment (`src/config.ts`) |
 | `src/js.rs` | `JSON.stringify` / `String()` semantics, so the JSON on the wire is unchanged |
 | `assets/rapidoc/` | RapiDoc served at `/docs` (rapidoc 9.3.8, MIT, no React) |
-| `tests/` | Contract, charge and gateway tests (ports of the Bun tests) |
+| `tests/` | Contract, charge and gateway tests (ports of the Bun tests), catalogue and anti-abuse tests |
 | `deploy/` | systemd units, auto-deploy timer and script, nginx site |
 
 See [PORTING.md](../PORTING.md) for the feature-by-feature parity table.

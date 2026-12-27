@@ -594,15 +594,17 @@ async fn serves_every_mutation_route_with_the_documented_method_and_idempotency_
         assert_eq!(response.status, 202, "{method} {path}: {}", response.text);
         assert_eq!(response.json["data"], json!({ "queued": true }));
         let rpcs: Vec<String> = store.calls("rpc").into_iter().map(|(name, _)| name).collect();
-        assert_eq!(
-            rpcs,
-            [
-                "consume_dashboard_api_key_rate_limit",
-                "claim_dashboard_api_idempotency_key",
-                "complete_dashboard_api_idempotency_key"
-            ]
-        );
-        let complete = &store.calls("rpc")[2].1;
+        // DNS and name server changes, passwords and reinstalls are also counted against the account's quota.
+        let capped = (path.starts_with("/v1/domains/") && path.contains("/dns"))
+            || ["/nameservers", "/password", "/reinstall"].iter().any(|end| path.ends_with(end));
+        let mut expected = vec!["consume_dashboard_api_key_rate_limit", "claim_dashboard_api_idempotency_key"];
+        if capped {
+            expected.push("consume_api_operation_quota");
+        }
+        expected.push("complete_dashboard_api_idempotency_key");
+        assert_eq!(rpcs, expected, "{method} {path}");
+        let calls = store.calls("rpc");
+        let complete = &calls.last().unwrap().1;
         assert_eq!(complete["p_response_status"], 202);
         assert_eq!(complete["p_idempotency_key"], key.as_str());
         assert_eq!(complete["p_response_body"]["request_id"], response.json["request_id"]);
@@ -775,7 +777,13 @@ async fn records_and_replays_failed_mutations_with_their_error() {
     )
     .await;
     assert_eq!((response.status, response.code()), (422, "invalid_record"));
-    let complete = &store.calls("rpc")[2];
+    let rpcs = store.calls("rpc");
+    assert_eq!(rpcs[2].0, "consume_api_operation_quota");
+    assert_eq!(
+        rpcs[2].1,
+        json!({ "p_user_id": USER_ID, "p_bucket": "dns_changes", "p_limit": 300, "p_window_seconds": 3600 })
+    );
+    let complete = &rpcs[3];
     assert_eq!(complete.0, "complete_dashboard_api_idempotency_key");
     assert_eq!(complete.1["p_response_status"], 422);
     assert_eq!(complete.1["p_response_body"], response.json);
