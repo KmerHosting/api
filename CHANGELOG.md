@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/KmerHosting/api/compare/v0.4.0...v0.5.0) (2026-12-27)
+
+
+### Features
+
+* limit the API to managing owned services and cap sensitive operations ([#11](https://github.com/KmerHosting/api/issues/11)) ([85d916c](https://github.com/KmerHosting/api/commit/85d916cb1622f69a8282ca471a0328b0f3c38720))
+
 ## [0.4.0](https://github.com/KmerHosting/api/compare/v0.3.0...v0.4.0) (2026-12-16)
 
 
