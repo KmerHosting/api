@@ -1730,7 +1730,7 @@ pub static CATALOG: LazyLock<Vec<Op>> = LazyLock::new(|| {
         )
         .write()
         .doc(PARTNERS, "Route a domain to the VPS")
-        .fields(&[("*domain", "string"), ("targetPort", "integer"), ("free", "boolean")]),
+        .fields(&[("*domain", "string"), ("targetPort", "integer")]),
         Op::new(
             "PUT",
             "/v1/reseller/vps/{instanceId}/domains/{domainId}",
