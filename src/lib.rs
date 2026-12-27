@@ -12,6 +12,7 @@ pub mod config;
 pub mod delegated;
 pub mod error;
 pub mod gateway;
+pub mod guard;
 pub mod js;
 pub mod openapi;
 pub mod routes;

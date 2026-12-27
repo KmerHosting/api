@@ -1,4 +1,4 @@
-//! The account operations the customer can do in the dashboard, served through the API.
+//! The account operations of the API: managing the services a customer already has.
 //!
 //! Each entry maps one REST route to the dashboard function, function route or product call the
 //! dashboard itself makes for that operation. The call is signed for the owner of the credential
@@ -6,8 +6,11 @@
 //! the service, what the account may do, and the account credit for any purchase.
 //!
 //! What stays out on purpose: account deletion, password, two-step sign-in, sessions, API keys,
-//! OAuth consent, saved cards, payout destinations, agreement signatures, card payments (only CamerPay
-//! and NotchPay recharges are offered), new KVM features, and anything an administrator does.
+//! OAuth consent, saved cards, payout destinations and payout requests, agreement signatures and
+//! partner activation, referral codes, refund requests, support ratings, free plans and the Free VPS
+//! request, card payments (only CamerPay and NotchPay recharges are offered), new KVM features, and
+//! anything an administrator does. These stay in the Dashboard so that the API cannot be used to
+//! automate abuse; operations that remain are also capped per account (see [`crate::guard`]).
 
 use std::sync::LazyLock;
 
@@ -270,6 +273,17 @@ pub static CATALOG: LazyLock<Vec<Op>> = LazyLock::new(|| {
         .doc(ACCOUNT, "Custom LXC offers made to the account"),
         Op::new(
             "GET",
+            "/v1/lxc/usage",
+            "lxc.usage",
+            "lxc:read",
+            Query(INVENTORY, "/account/lxc-usage"),
+        )
+        .doc(
+            LXC,
+            "Last saved usage of each VPS of the account: processor, memory, disk and traffic",
+        ),
+        Op::new(
+            "GET",
             "/v1/notifications",
             "notifications.list",
             "account:read",
@@ -327,16 +341,6 @@ pub static CATALOG: LazyLock<Vec<Op>> = LazyLock::new(|| {
             Function(AUTH2, "/account/referral"),
         )
         .doc(ACCOUNT, "Referral code and referred accounts"),
-        Op::new(
-            "POST",
-            "/v1/referral/attach",
-            "referral.attach",
-            "account:write",
-            Function(AUTH2, "/account/referral/attach"),
-        )
-        .write()
-        .doc(ACCOUNT, "Attach the account to a referral code")
-        .fields(&[("*referralCode", "string"), ("referralSub", "string")]),
         // Support
         Op::new(
             "GET",
@@ -389,16 +393,6 @@ pub static CATALOG: LazyLock<Vec<Op>> = LazyLock::new(|| {
         .write()
         .doc(SUPPORT, "Close a support ticket"),
         Op::new(
-            "POST",
-            "/v1/support/tickets/{ticketId}/rating",
-            "support.tickets.rate",
-            "support:write",
-            Function(AUTH, "/account/support/rate"),
-        )
-        .write()
-        .doc(SUPPORT, "Rate a closed support ticket")
-        .fields(&[("*rating", "integer"), ("comment", "string")]),
-        Op::new(
             "GET",
             "/v1/support/attachments/{attachmentId}",
             "support.attachments.read",
@@ -440,17 +434,10 @@ pub static CATALOG: LazyLock<Vec<Op>> = LazyLock::new(|| {
             "billing:read",
             Function(AUTH2, "/account/refunds"),
         )
-        .doc(BILLING, "List refund requests"),
-        Op::new(
-            "POST",
-            "/v1/billing/refunds",
-            "billing.refunds.create",
-            "billing:write",
-            Function(AUTH2, "/account/refunds/create"),
-        )
-        .write()
-        .doc(BILLING, "Request a refund of a billing document")
-        .fields(&[("*documentId", "string"), ("reason", "string")]),
+        .doc(
+            BILLING,
+            "List refund requests (made in the Dashboard: 30 days for Shared Hosting, 72 hours for a first paid VPS)",
+        ),
         Op::new(
             "GET",
             "/v1/billing/renewals",
@@ -560,8 +547,13 @@ pub static CATALOG: LazyLock<Vec<Op>> = LazyLock::new(|| {
             "billing:read",
             Function(AUTH, "/account/promo/quote"),
         )
-        .doc(BILLING, "Check a promo code against an amount")
-        .fields(&[("*code", "string"), ("*product", "string"), ("amountMicros", "integer")]),
+        .doc(BILLING, "Check a promo code against an amount and a billing period")
+        .fields(&[
+            ("*code", "string"),
+            ("*product", "string"),
+            ("amountMicros", "integer"),
+            ("months", "integer"),
+        ]),
         // Domains
         Op::new(
             "GET",
@@ -1364,13 +1356,16 @@ pub static CATALOG: LazyLock<Vec<Op>> = LazyLock::new(|| {
         )
         .write()
         .keyed("idempotencyKey")
-        .doc(HOSTING, "Buy a hosting plan, paid from account credit")
+        .doc(HOSTING, "Buy a paid hosting plan for a domain you own, paid from account credit")
         .fields(&[
             ("*planCode", "string"),
-            ("*primaryDomain", "string"),
+            ("primaryDomain", "string"),
+            ("domainMode", "string"),
+            ("includedDomainName", "string"),
             ("billingMonths", "integer"),
             ("supportLevel", "string"),
             ("promoCode", "string"),
+            ("dnsWarningAcknowledged", "boolean"),
         ]),
         Op::new(
             "GET",
@@ -1533,10 +1528,13 @@ pub static CATALOG: LazyLock<Vec<Op>> = LazyLock::new(|| {
         )
         .write()
         .keyed("idempotencyKey")
-        .doc(HOSTING, "Buy a Reseller Hosting plan, paid from account credit")
+        .doc(
+            HOSTING,
+            "Buy a Reseller Hosting plan for a domain you own, paid from account credit",
+        )
         .fields(&[
             ("*planCode", "string"),
-            ("primaryDomain", "string"),
+            ("*primaryDomain", "string"),
             ("billingMonths", "integer"),
             ("promoCode", "string"),
         ]),
@@ -1560,15 +1558,6 @@ pub static CATALOG: LazyLock<Vec<Op>> = LazyLock::new(|| {
             Action(PARTNER, "account_partner_status"),
         )
         .doc(PARTNERS, "Partner status"),
-        Op::new(
-            "POST",
-            "/v1/partner/activate",
-            "partner.activate",
-            "orders:write",
-            Action(PARTNER, "account_partner_activate"),
-        )
-        .write()
-        .doc(PARTNERS, "Activate the partner account once the agreement is signed"),
         Op::new(
             "GET",
             "/v1/partner/agreements",
@@ -1787,26 +1776,13 @@ pub static CATALOG: LazyLock<Vec<Op>> = LazyLock::new(|| {
         )
         .doc(AFFILIATES, "Payouts and payout methods"),
         Op::new(
-            "POST",
-            "/v1/affiliate/payouts",
-            "affiliate.payouts.request",
-            "affiliate:payouts:write",
-            Action(AFFILIATE, "account_payout_request"),
-        )
-        .write()
-        .doc(AFFILIATES, "Request a payout to a payout method set up in the dashboard")
-        .fields(&[("*methodId", "string")]),
-        Op::new(
             "GET",
             "/v1/lxc/instances/{serviceId}/domains",
             "lxc.domains.list",
             "lxc:read",
             Lxc("domains", "list"),
         )
-        .doc(
-            LXC,
-            "Web domains routed to the VPS, the free subdomain limit and the IPv4 to point at",
-        ),
+        .doc(LXC, "Web domains routed to the VPS and the IPv4 to point at"),
         Op::new(
             "POST",
             "/v1/lxc/instances/{serviceId}/domains/check",
@@ -1826,9 +1802,9 @@ pub static CATALOG: LazyLock<Vec<Op>> = LazyLock::new(|| {
         .write()
         .doc(
             LXC,
-            "Route a domain, or a free KmerHosting subdomain (free: true), to a port of the VPS with HTTPS",
+            "Route a domain you own to a port of the VPS with HTTPS (KmerHosting subdomains are no longer offered)",
         )
-        .fields(&[("domain", "string"), ("free", "boolean"), ("targetPort", "integer")]),
+        .fields(&[("*domain", "string"), ("targetPort", "integer")]),
         Op::new(
             "PATCH",
             "/v1/lxc/instances/{serviceId}/domains/{id}",

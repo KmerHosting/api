@@ -30,10 +30,10 @@ pub fn operation_id(method: &str, path: &str) -> String {
 }
 
 /// The document's description: what the API covers.
-const DESCRIPTION: &str = "KmerHosting API contract. Everything a customer can do in the KmerHosting Dashboard for their own account can be done here: account, support, billing and credit recharges, Domains, Email Hosting, Shared Hosting, LXC, the partner and reseller program and the affiliate program. Purchases and renewals are paid from account credit and need the `orders:write` scope; credit is added with a CamerPay or NotchPay recharge that the customer confirms on the payment page. Account security (password, two-step sign-in, sessions, API keys, account deletion) stays in the Dashboard. Public domain availability search remains unauthenticated on api.kmerhosting.com and is documented here with operation-level servers.";
+const DESCRIPTION: &str = "KmerHosting API. Manage the services you already have: domains and DNS, Email Hosting, Shared Hosting, VPS, billing and support. Purchases and renewals are paid from account credit, need the `orders:write` scope and are limited per day; credit is added with a CamerPay or NotchPay recharge that the customer confirms on the payment page. Some actions stay in the Dashboard on purpose: account security (password, two-step sign-in, sessions, API keys, account deletion), free plans, refund requests, payouts, referrals and partner agreements. Requests are rate limited and some operations are capped per account to keep the platform fair for every customer. Public domain availability search remains unauthenticated on api.kmerhosting.com and is documented here with operation-level servers.";
 
 /// The names of the base contract's operations, by `operationId` (the routes log them under these names).
-const BASE_NAMES: [(&str, &str); 49] = [
+pub(crate) const BASE_NAMES: [(&str, &str); 49] = [
     ("get_health", "health"),
     ("get_api_domain_search", "public.domain_search"),
     ("post_api_domain_search", "public.domain_search.bulk"),

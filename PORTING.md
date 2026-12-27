@@ -51,6 +51,7 @@ The goal is a drop-in replacement: same HTTP contract, same Supabase calls, same
 | Product gateway: service-role key, HMAC signature, `?path=` for LXC/KVM | `gateway.rs` | ported |
 | Upstream error mapping (`product_request_failed` fallback, 502 for odd statuses) | `gateway::product_error` | ported |
 | `src/config.ts` (variables, defaults, production checks, error messages) | `config.rs` | ported |
+| (none) free plans, free hosting writes, per-account operation quotas | `guard.rs`, `write_route`, `read_route`, `merchant_route` | added after the port: no TypeScript counterpart |
 | `tests/contract.test.ts` | `tests/contract.rs` | ported and extended (product forwarding bodies, usage records, CORS, OpenAPI bytes) |
 | `tests/charges.test.ts` | `tests/charges.rs` | ported and extended |
 | `tests/gateway.test.ts` | `tests/gateway.rs`, `gateway.rs` unit tests | ported; the signature is now verified, not only its shape |

@@ -2284,7 +2284,7 @@
             "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
-        "summary": "Set LXC auto-renew",
+        "summary": "Set LXC auto-renew (not available for a Free VPS)",
         "description": "Requires the `lxc:subscription:write` scope and a unique `Idempotency-Key` header.",
         "requestBody": {
           "required": true,
